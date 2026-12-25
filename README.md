@@ -25,25 +25,44 @@ The certificate is made on your Mac and is trusted for nothing. macOS ties the s
 
 ## Permission
 
-Evenly asks for Screen Recording, to take a picture of the windows of the app in front. The pictures are measured on your Mac and are not sent anywhere. "Copy for Agent" saves the marked picture in your temporary folder.
+Evenly asks for Screen Recording, to take a picture of the windows of the app in front. The pictures are measured on your Mac and are not sent anywhere. "Copy for Agent" saves the marked picture and the numbers in your temporary folder.
 
 After you turn the permission on in System Settings, reopen Evenly.
 
 ## Command line
 
-The same check runs on saved pictures:
+The same check runs on saved pictures and on an app that is open:
 
 ```sh
-build/Evenly.app/Contents/MacOS/Evenly check [--scale 2] [--all] [--json] picture.png …
+cd build/Evenly.app/Contents/MacOS
+./Evenly check picture.png …
+./Evenly check --app Safari
 ```
 
-`--scale` is the number of pixels for each point, 2 unless you say otherwise. `--all` prints the suspects too. `--json` prints exact numbers for a program to read; its `version` goes up when the form changes.
+| Option | What it does |
+|---|---|
+| `--app` | Measures the front window of an app, by its name, bundle identifier or process id |
+| `--scale` | The pixels for each point in a saved picture, 2 unless you say otherwise |
+| `--all` | Prints the suspects too |
+| `--json` | Prints everything that was found, with exact numbers, for a program to read. Its `version` goes up when an older reader would misunderstand it |
+| `--against` | Compares with an earlier `--json` file |
+
+To prove a fix, save a scan, make the fix, and compare:
+
+```sh
+./Evenly check --app MyApp --json > before.json
+./Evenly check --app MyApp --against before.json
+```
+
+Each earlier fault is `fixed`, `still there` or `not seen`, and what a fix broke is `new`. `fixed` means that the same box was found again and is even. "Copy for Agent" puts this command in the text.
+
+With `--app` macOS asks for the Screen Recording permission of your terminal, not of Evenly.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | No uneven gaps |
-| 1 | At least one uneven gap |
-| 2 | A wrong argument, or a picture that could not be read |
+| 0 | No uneven gaps. With `--against`: all are fixed and none is new |
+| 1 | At least one uneven gap. With `--against`: one is still there, new or not seen |
+| 2 | A wrong argument, or something that could not be measured |
 
 ## Tests
 

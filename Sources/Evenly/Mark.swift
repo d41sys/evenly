@@ -1,18 +1,27 @@
 import CoreGraphics
 import EvenlyCore
 
-/// One finding in one window.
-nonisolated struct Mark: Sendable {
+/// One box that was measured in one window.
+nonisolated struct Seen: Sendable {
     let window: CGWindowID
-    let finding: Finding
+    let reading: Reading
     /// The words in the box, or beside it, to find it by in the code.
     var text = ""
 
     mutating func read(_ reader: TextReader) {
-        text = reader.text(in: finding.inner)
+        text = reader.text(in: reading.inner)
         if text.isEmpty {
-            let near = reader.text(beside: finding.inner, in: finding.outer)
+            let near = reader.text(beside: reading.inner, in: reading.outer)
             if !near.isEmpty { text = "beside “\(near)”" }
         }
     }
+}
+
+/// One finding in one window.
+nonisolated struct Mark: Sendable {
+    let window: CGWindowID
+    let finding: Finding
+    let text: String
+    /// Whether the last scan of the app did not have it.
+    var isNew = false
 }
