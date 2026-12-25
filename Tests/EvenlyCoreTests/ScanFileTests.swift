@@ -12,7 +12,7 @@ struct ScanFileTests {
         let corner = Finding(
             fault: .corner(inner: 4, outer: 12, wanted: 8), isCertain: false, inner: gap.inner, outer: gap.outer,
             gaps: Sides(top: 4, bottom: 4, left: 4, right: nil))
-        let data = try ScanFile(pictures: [.init(picture: "a.png", size: CGSize(width: 400, height: 200), scale: 2, findings: [.init(gap, text: "Save"), .init(corner)])]).encoded()
+        let data = try ScanFile(pictures: [.init(picture: "a.png", size: CGSize(width: 400, height: 200), scale: 2, boxes: 3, findings: [.init(gap, text: "Save"), .init(corner)])]).encoded()
         let read = try #require(ScanFile(data))
 
         #expect(read.version == ScanFile.version && read.pictures.map(\.picture) == ["a.png"])

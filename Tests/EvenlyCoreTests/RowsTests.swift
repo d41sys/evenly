@@ -70,7 +70,7 @@ struct RowsTests {
             return Checker(try #require(Bitmap(try draw(shapes, scale: 2), scale: 2))).readings().map { ($0, "") }
         }
         let size = CGSize(width: 400, height: 200), before = try grid([8, 11, 8])
-        let file = ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, findings: before.compactMap { box in
+        let file = ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, boxes: 16, findings: before.compactMap { box in
             box.reading.finding.map { ScanFile.Entry($0, text: "") }
         })])
         #expect(file.pictures[0].findings.count == 4)
