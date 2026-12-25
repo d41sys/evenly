@@ -42,16 +42,21 @@ public struct Checker {
 
     /// Every box that is near its frame, also those that sit evenly in it.
     public func readings() -> [Reading] {
-        boxes.indices.compactMap { index in
+        // The boxes in each frame, for the gaps between them.
+        var children: [Int: [Box]] = [:]
+        let inFrames = boxes.indices.compactMap { index -> Reading? in
             // The boxes are the largest first, so the last one around this is the nearest.
             let box = boxes[index]
-            guard let frame = boxes[..<index].last(where: { $0.holds(box) }) else { return nil }
+            guard let around = boxes[..<index].lastIndex(where: { $0.holds(box) }) else { return nil }
+            let frame = boxes[around]
             // A circle in a circle is a drawing, a dial or a radio button.
             if box.isRound, frame.isRound || box.isHollow { return nil }
             // A small outline is an icon or an empty checkbox.
             if box.isHollow, max(box.width, box.height) <= Self.iconSize * map.scale { return nil }
+            children[around, default: []].append(box)
             return reading(of: box, in: frame)
         }
+        return inFrames + children.sorted { $0.key < $1.key }.flatMap { Rows(map: map, frame: boxes[$0.key], boxes: $0.value).readings() }
     }
 
     private func reading(of box: Box, in frame: Box) -> Reading? {
@@ -193,8 +198,6 @@ public struct Checker {
     }
 
     private func rect(_ box: Box) -> CGRect {
-        CGRect(
-            x: box.minX / map.scale, y: box.minY / map.scale,
-            width: box.width / map.scale, height: box.height / map.scale)
+        box.rect(scale: map.scale)
     }
 }

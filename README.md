@@ -7,9 +7,9 @@ Evenly finds uneven gaps in the windows of any Mac app. Press ⌃⌥L: it measur
 ## What it finds
 
 - **Uneven gaps**, in red: a chip with 4 points above it and 8 below, or a button with 10 points above and below and 12 at its side. Every side should have the same gap.
-- **Suspects**, in orange and hidden at first: gaps that may be meant, and nested corners that do not share a centre.
+- **Suspects**, in orange and hidden at first: gaps that may be meant, and nested corners that do not share a centre, and one gap in a row or a column that is not like the others.
 
-It sees rounded and square boxes from 14 points on. It does not check text, or the gaps between boxes in a row.
+It sees rounded and square boxes from 14 points on. It does not check text.
 
 ## Build
 

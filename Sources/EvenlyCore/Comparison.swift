@@ -81,8 +81,11 @@ public struct Comparison: Sendable {
         switch now.finding?.fault {
         case .gap where entry.evenGap != nil: return .stillThere
         case .corner where entry.corner != nil: return .stillThere
+        case .spacing: return .stillThere
         // Uneven gaps hide what the corner is like.
         case .gap: return .notSeen
+        // The gaps of a row are read only when they agree, or when one of them does not.
+        case nil where entry.spacing != nil: return .fixed
         default:
             let sides = Side.allCases.filter { entry.gaps[$0.rawValue] != nil }
             // The check never finds a fault with fewer than two sides.
@@ -148,7 +151,9 @@ public struct Comparison: Sendable {
     /// under it.
     private static func fits(_ entry: ScanFile.Entry, _ reading: Reading, _ text: String) -> Bool {
         let was = entry.inner.rect, frame = entry.outer.rect
-        guard abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
+        // A box of a grid is in a row and in a column.
+        let wasRow = entry.spacing.map { $0.next.rect.minX >= was.maxX }, isRow = reading.next.map { $0.minX >= reading.inner.maxX }
+        guard wasRow == isRow, abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
             words(entry.text ?? "") == words(text) else { return false }
         if !words(text).isEmpty { return true }
         return distance(was, reading.inner) <= 16 && abs(frame.width - reading.outer.width) <= 16
