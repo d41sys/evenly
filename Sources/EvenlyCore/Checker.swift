@@ -156,8 +156,9 @@ public struct Checker {
             guard let gap = gaps[vertical], gaps[horizontal] != nil else { continue }
             let inner = radius(box.corners[keyPath: corner]), outer = radius(frame.corners[keyPath: corner])
             let wanted = outer - gap
-            // A pill or a circle is a shape of its own.
-            let isPill = inner >= min(box.width, box.height) / map.scale / 2 - 1
+            // A pill or a circle is a shape of its own. Its curve ends at the middle of the side, where
+            // there may be no pixels too many.
+            let isPill = box.corners[keyPath: corner] / map.scale >= min(box.width, box.height) / map.scale / 2 - 1
             // Past the curve of the frame the corners have nothing to follow.
             if wanted >= 0.5, gap <= Self.tight, !isPill, abs(inner - wanted) >= 2 {
                 return .corner(inner: inner, outer: outer, wanted: wanted)

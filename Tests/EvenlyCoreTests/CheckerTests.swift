@@ -149,6 +149,24 @@ struct CheckerTests {
         }
     }
 
+    @Test(arguments: [1.0, 2.0])
+    func aCapsuleHasNoCornersToFollow(scale: Double) throws {
+        for height in [24.0, 32, 44] {
+            let card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: height + 8), radius: 12, white: 0.95)
+            let capsule = Shape(rect: CGRect(x: 44, y: 44, width: 120, height: height), radius: height / 2, white: 0)
+            #expect(try check([card, capsule], scale: scale).isEmpty)
+        }
+    }
+
+    /// The divider starts at the text and ends at the side of the card, over its middle.
+    @Test(arguments: [1.0, 2.0])
+    func aDividerDoesNotHideItsCard(scale: Double) throws {
+        let card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 88), radius: 10, white: 0.93)
+        let divider = Shape(rect: CGRect(x: 56, y: 83.5, width: 224, height: 1), radius: 0, white: 1)
+        let button = Shape(rect: CGRect(x: 44, y: 46, width: 80, height: 30), radius: 6, white: 0.7)
+        #expect(try !check([card, divider, button], scale: scale).isEmpty)
+    }
+
     @Test func aGradientHasNoBoxes() throws {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(

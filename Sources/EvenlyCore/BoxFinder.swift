@@ -60,8 +60,14 @@ struct BoxFinder {
                 min(nearY, farY) >= 0, max(nearY, farY) < map.height else { return nil }
             return distance(map[nearX, nearY], map[farX, farY])
         }
-        // The first pixel out may be a blend, and the second may be past a thin line.
-        return sides.allSatisfy { side in (1...2).contains { (change(side, to: $0) ?? 3) >= 3 } }
+        // The first pixel out may be a blend, and the second may be past a thin line. A divider may end
+        // at the very middle of a side in the colour of what is around the box.
+        let aside = Int(2 * map.scale)
+        return sides.allSatisfy { x, y, dx, dy in
+            [0, -aside, aside].contains { step in
+                (1...2).contains { (change((x + step * abs(dy), y + step * abs(dx), dx, dy), to: $0) ?? 3) >= 3 }
+            }
+        }
             // Past its border a box is flat, if only for a ring of two pixels. Something may be drawn
             // at some of the sides, so one is enough.
             && sides.contains { side in (2...3).contains { (change(side, from: -$0, to: -$0 - 2) ?? 0) <= 2 } }
@@ -78,16 +84,17 @@ struct BoxFinder {
     private func radius(_ drawn: some Collection<Int>) -> Double? {
         // A curve only runs outward. Where a row starts farther in than the one before it, the corner
         // of a box inside touches the curve there and covers it. The curve goes on where it is seen
-        // again.
+        // again, or stays as it was when a line across the box hides the rest.
         var insets = drawn.map(Double.init), covered: Set<Int> = []
         var row = 1
         while row < insets.count {
             defer { row += 1 }
             let last = insets[row - 1]
             guard insets[row] - last > map.scale else { continue }
-            guard let next = insets[row...].firstIndex(where: { $0 <= last + map.scale }) else { return nil }
+            let next = insets[row...].firstIndex { $0 <= last + map.scale } ?? insets.count
+            let end = next < insets.count ? insets[next] : last
             for hidden in row..<next {
-                insets[hidden] = last + (insets[next] - last) * Double(hidden - row + 1) / Double(next - row + 1)
+                insets[hidden] = last + (end - last) * Double(hidden - row + 1) / Double(next - row + 1)
                 covered.insert(hidden)
             }
             row = next
