@@ -1,0 +1,35 @@
+import SwiftUI
+
+struct IssueList: View {
+    let model: ScanModel
+    let scan: Scan
+    let mostRows: Double
+
+    @Namespace private var hover
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(model.issues) { issue in
+                    IssueRow(issue: issue, isHovered: model.hovered == issue.id, hover: hover) {
+                        Report(appName: model.appName, scan: scan, issues: [issue]).copy()
+                    }
+                    .onHover { isInside in
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
+                            if isInside {
+                                model.hovered = issue.id
+                            } else if model.hovered == issue.id {
+                                model.hovered = nil
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.automatic)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(Double(model.issues.count), mostRows) * Metrics.rowHeight)
+        .clipShape(.rect(cornerRadius: Metrics.innerRadius))
+    }
+}

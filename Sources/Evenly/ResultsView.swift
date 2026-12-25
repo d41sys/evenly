@@ -1,0 +1,94 @@
+import SwiftUI
+
+struct ResultsView: View {
+    static let width = 328.0
+    /// Rows in sight before the list scrolls; the half shows that there are more.
+    private static let mostRows = 6.5
+
+    let model: ScanModel
+    let onClose: () -> Void
+    let onSize: (CGSize) -> Void
+
+    var body: some View {
+        VStack(spacing: Metrics.gap) {
+            header
+            switch model.state {
+            case .scanning: message("Measuring…", detail: nil)
+            case .needsPermission: permission
+            case .failed(let reason): message("Could not capture the window", detail: reason)
+            case .done(let scan): results(scan)
+            }
+        }
+        .padding(Metrics.gap)
+        .frame(width: Self.width)
+        .background(.background, in: .rect(cornerRadius: Metrics.outerRadius))
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: Metrics.gap) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(headline).font(.headline)
+                Text(model.appName).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Button("Close", systemImage: "xmark", action: onClose)
+                .buttonStyle(IconButtonStyle())
+                .help("Close (Esc)")
+        }
+        .padding(.leading, Metrics.gap)
+    }
+
+    private var headline: String {
+        guard let scan = model.scan else { return "Evenly" }
+        let count = scan.certain.reduce(0) { $0 + $1.marks.count }
+        return count == 0 ? "No uneven gaps" : "\(count) uneven \(count == 1 ? "gap" : "gaps")"
+    }
+
+    @ViewBuilder
+    private func results(_ scan: Scan) -> some View {
+        if !model.issues.isEmpty {
+            IssueList(model: model, scan: scan, mostRows: Self.mostRows)
+        } else {
+            message(nil, detail: "Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes").")
+        }
+        if !scan.suspected.isEmpty {
+            Button(model.showsSuspects ? "Hide Suspects" : "Show \(scan.suspected.count) \(scan.suspected.count == 1 ? "Suspect" : "Suspects")") {
+                model.showsSuspects.toggle()
+            }
+            .buttonStyle(QuietButtonStyle())
+            .help("May be on purpose: wide gaps, lists that scroll, corners that do not share a centre")
+        }
+        if !model.issues.isEmpty {
+            CopyButton(title: "Copy for Agent") { Report(appName: model.appName, scan: scan, issues: model.issues).copy() }
+        }
+    }
+
+    private var permission: some View {
+        VStack(spacing: Metrics.gap) {
+            message(
+                "Screen recording is off",
+                detail: "Turn on Evenly in System Settings, then reopen it. Pictures are measured on this Mac only.")
+            Button("Open System Settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+            .buttonStyle(FilledButtonStyle())
+            // macOS gives the permission only to a process that starts after it was turned on.
+            Button("Reopen Evenly", action: Relaunch.now)
+                .buttonStyle(QuietButtonStyle())
+        }
+    }
+
+    private func message(_ title: String?, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let title { Text(title) }
+            if let detail { Text(detail).foregroundStyle(.secondary) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.gap)
+    }
+}

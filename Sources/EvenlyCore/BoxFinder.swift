@@ -1,0 +1,165 @@
+/// Finds the rounded rectangles among the areas of a picture.
+struct BoxFinder {
+    /// The smallest side of a box, in points. Under it are letters, ticks and dots.
+    static let smallest = 14.0
+
+    let map: Bitmap
+    /// The same picture, split into areas in more than one way.
+    let regions: [Regions]
+
+    func boxes() -> [Box] {
+        let least = Int(Self.smallest * map.scale)
+        let found = regions.flatMap { regions in
+            regions.areas.indices.compactMap { label -> Box? in
+                let area = regions.areas[label]
+                guard area.maxX - area.minX + 1 >= least, area.maxY - area.minY + 1 >= least else { return nil }
+                return box(of: label, in: regions)
+            }
+        }
+        return joined(found.sorted { $0.width * $0.height > $1.width * $1.height }).map { withLine(refined($0)) }
+    }
+
+    /// The box an area draws, or nil when its outline is not a rounded rectangle. A line around a
+    /// box and the box's own fill both have that outline, whatever is drawn on top of them.
+    private func box(of label: Int, in regions: Regions) -> Box? {
+        let area = regions.areas[label]
+        let width = area.maxX - area.minX + 1, height = area.maxY - area.minY + 1
+        var left = [Int](repeating: 0, count: height), right = left
+        for y in 0..<height {
+            let row = (y + area.minY) * map.width
+            guard let first = (area.minX...area.maxX).first(where: { regions.labels[row + $0] == label }),
+                let last = (area.minX...area.maxX).last(where: { regions.labels[row + $0] == label })
+            else { return nil }
+            left[y] = first - area.minX
+            right[y] = area.maxX - last
+        }
+        let half = min(width, height) / 2
+        guard hasEdge(area), let topLeft = radius(left.prefix(half)), let topRight = radius(right.prefix(half)),
+            let bottomLeft = radius(left.suffix(half).reversed()),
+            let bottomRight = radius(right.suffix(half).reversed()),
+            straight(left.dropFirst(half).dropLast(half)), straight(right.dropFirst(half).dropLast(half))
+        else { return nil }
+        return Box(
+            minX: Double(area.minX), minY: Double(area.minY), maxX: Double(area.maxX + 1), maxY: Double(area.maxY + 1),
+            corners: Corners(topLeft: topLeft, topRight: topRight, bottomLeft: bottomLeft, bottomRight: bottomRight),
+            isHollow: isHollow(area)
+        )
+    }
+
+    /// Whether the colour jumps at the sides. In a soft shadow it only creeps, one level at a time,
+    /// and in a steep gradient it changes as fast inside the area as at its sides.
+    private func hasEdge(_ area: Regions.Area) -> Bool {
+        let x = (area.minX + area.maxX) / 2, y = (area.minY + area.maxY) / 2
+        let sides = [(area.minX, y, -1, 0), (area.maxX, y, 1, 0), (x, area.minY, 0, -1), (x, area.maxY, 0, 1)]
+        /// The change of colour between two places `from` and `to` pixels out from a side, negative
+        /// inside the box; nil past the picture.
+        func change(_ side: (Int, Int, Int, Int), from: Int = 0, to: Int) -> Int? {
+            let (x, y, dx, dy) = side
+            let nearX = x + from * dx, nearY = y + from * dy, farX = x + to * dx, farY = y + to * dy
+            guard min(nearX, farX) >= 0, max(nearX, farX) < map.width,
+                min(nearY, farY) >= 0, max(nearY, farY) < map.height else { return nil }
+            return distance(map[nearX, nearY], map[farX, farY])
+        }
+        // The first pixel out may be a blend, and the second may be past a thin line.
+        return sides.allSatisfy { side in (1...2).contains { (change(side, to: $0) ?? 3) >= 3 } }
+            // Past its border a box is flat, if only for a ring of two pixels. Something may be drawn
+            // at some of the sides, so one is enough.
+            && sides.contains { side in (2...3).contains { (change(side, from: -$0, to: -$0 - 2) ?? 0) <= 2 } }
+    }
+
+    private func isHollow(_ area: Regions.Area) -> Bool {
+        let y = (area.minY + area.maxY) / 2, outside = area.minX - 3
+        guard outside >= 0 else { return false }
+        return distance(map[(area.minX + area.maxX) / 2, y], map[outside, y]) <= 4
+    }
+
+    /// The radius of a corner from how far each row starts in from the side, from the top row on.
+    /// A quarter circle leaves (1 - pi/4) r² of its square empty. Nil when it is no such curve.
+    private func radius(_ insets: some Collection<Int>) -> Double? {
+        let empty = Double(insets.reduce(0, +))
+        let radius = (empty / (1 - Double.pi / 4)).squareRoot()
+        var wrong = 0.0, worst = 0.0
+        for (row, inset) in insets.enumerated() {
+            let up = radius - Double(row) - 0.5
+            let curve = up > 0 ? radius - (radius * radius - up * up).squareRoot() : 0
+            let off = abs(Double(inset) - curve)
+            wrong += off
+            // The first rows of a curve are nearly flat, where half a pixel moves the start far.
+            if row >= 2 { worst = max(worst, off) }
+        }
+        let average = wrong / Double(max(insets.count, 1))
+        return worst <= 1.5 * map.scale && average <= 0.75 * map.scale ? radius : nil
+    }
+
+    private func straight(_ insets: some Collection<Int>) -> Bool {
+        insets.count { $0 > 1 } * 50 <= insets.count
+    }
+
+    /// Makes one box of a line and the fill inside it. `boxes` is the largest first.
+    private func joined(_ boxes: [Box]) -> [Box] {
+        var kept: [Box] = []
+        for box in boxes {
+            let isFill = kept.contains { outer in
+                guard outer.holds(box) else { return false }
+                let gaps = Side.allCases.map { box.gap(to: outer, $0) }
+                return gaps.allSatisfy { $0 <= 2 * map.scale } && gaps.max()! - gaps.min()! <= 1
+            }
+            if !isFill { kept.append(box) }
+        }
+        return kept
+    }
+
+    /// Moves each edge out by the part of the next pixel the box covers, seen in how far that
+    /// pixel's colour is from what is outside to what is inside.
+    private func refined(_ box: Box) -> Box {
+        let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
+        var box = box
+        box.minY -= covered(x, Int(box.minY), 0, -1)
+        box.maxY += covered(x, Int(box.maxY) - 1, 0, 1)
+        box.minX -= covered(Int(box.minX), y, -1, 0)
+        box.maxX += covered(Int(box.maxX) - 1, y, 1, 0)
+        return box
+    }
+
+    /// Takes in the thin line around a box. The line is often no area of its own: where it bends it
+    /// is a blend of colours, which cuts it into four pieces.
+    private func withLine(_ box: Box) -> Box {
+        let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
+        let most = Int((1.5 * map.scale).rounded(.up))
+        let widths = [
+            line(x, Int(box.minY.rounded()) - 1, 0, -1, most), line(x, Int(box.maxY.rounded()), 0, 1, most),
+            line(Int(box.minX.rounded()) - 1, y, -1, 0, most), line(Int(box.maxX.rounded()), y, 1, 0, most),
+        ].compactMap { $0 }
+        guard widths.count == 4, let least = widths.min(), let widest = widths.max(), widest - least <= 1 else { return box }
+        let width = Double(widths.reduce(0, +)) / 4
+        var box = box
+        box.minX -= width
+        box.minY -= width
+        box.maxX += width
+        box.maxY += width
+        for corner in [\Corners.topLeft, \.topRight, \.bottomLeft, \.bottomRight] where box.corners[keyPath: corner] >= 1 {
+            box.corners[keyPath: corner] += width
+        }
+        return box
+    }
+
+    /// How many pixels of one colour come next in a direction; nil when that is more than `most`.
+    private func line(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int, _ most: Int) -> Int? {
+        guard x >= 0, y >= 0, x < map.width, y < map.height else { return nil }
+        for step in 1...most {
+            let nextX = x + step * dx, nextY = y + step * dy
+            guard nextX >= 0, nextY >= 0, nextX < map.width, nextY < map.height else { return nil }
+            if distance(map[x, y], map[nextX, nextY]) > 6 { return step }
+        }
+        return nil
+    }
+
+    private func covered(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Double {
+        let farX = x + 2 * dx, farY = y + 2 * dy
+        guard farX >= 0, farY >= 0, farX < map.width, farY < map.height else { return 0 }
+        let inside = map[x, y], edge = map[x + dx, y + dy], outside = map[farX, farY]
+        let whole = distance(inside, outside), part = distance(edge, outside)
+        guard whole >= 8, part + distance(edge, inside) <= whole + 4 else { return 0 }
+        return min(Double(part) / Double(whole), 1)
+    }
+}

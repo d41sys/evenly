@@ -1,0 +1,78 @@
+import CoreGraphics
+
+/// The sides of a box, in the order they are read out.
+public enum Side: String, CaseIterable, Sendable, Codable {
+    case top, bottom, left, right
+}
+
+/// One number for each side of a box.
+public struct Sides<Value: Sendable>: Sendable {
+    public var top: Value, bottom: Value, left: Value, right: Value
+
+    public subscript(side: Side) -> Value {
+        get {
+            switch side {
+            case .top: top
+            case .bottom: bottom
+            case .left: left
+            case .right: right
+            }
+        }
+        set {
+            switch side {
+            case .top: top = newValue
+            case .bottom: bottom = newValue
+            case .left: left = newValue
+            case .right: right = newValue
+            }
+        }
+    }
+}
+
+/// The radius of each corner of a box.
+public struct Corners: Sendable {
+    public var topLeft: Double, topRight: Double, bottomLeft: Double, bottomRight: Double
+}
+
+/// A rounded rectangle seen in a picture: a button, a field, a card. Everything in it is in
+/// pixels of the picture; an edge that falls inside a pixel is a fraction.
+struct Box {
+    /// The outer edge, with the line around the box when it has one.
+    var minX: Double, minY: Double, maxX: Double, maxY: Double
+    var corners: Corners
+    /// Whether what is inside the line has the colour of what is outside it.
+    var isHollow: Bool
+
+    var width: Double { maxX - minX }
+    var height: Double { maxY - minY }
+
+    /// Whether this is a circle, or an oval such as the inside of a large letter O.
+    var isRound: Bool {
+        let radius = (corners.topLeft + corners.topRight + corners.bottomLeft + corners.bottomRight) / 4
+        return max(width, height) <= 1.4 * min(width, height) && radius >= min(width, height) * 0.4
+    }
+
+    /// Whether no corner is rounded, give or take a pixel.
+    var isSquare: Bool { max(corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight) < 2 }
+
+    /// Whether one side is square and the opposite one round: a part of a longer box, cut off by a
+    /// line across it.
+    var isCut: Bool {
+        let left = max(corners.topLeft, corners.bottomLeft), right = max(corners.topRight, corners.bottomRight)
+        let top = max(corners.topLeft, corners.topRight), bottom = max(corners.bottomLeft, corners.bottomRight)
+        return min(left, right) < 2 && max(left, right) >= 6 || min(top, bottom) < 2 && max(top, bottom) >= 6
+    }
+
+    func holds(_ other: Box) -> Bool {
+        other.minX >= minX && other.minY >= minY && other.maxX <= maxX && other.maxY <= maxY
+    }
+
+    func gap(to outer: Box, _ side: Side) -> Double {
+        switch side {
+        case .top: minY - outer.minY
+        case .bottom: outer.maxY - maxY
+        case .left: minX - outer.minX
+        case .right: outer.maxX - maxX
+        }
+    }
+}
