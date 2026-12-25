@@ -161,7 +161,10 @@ public struct Comparison: Sendable {
     }
 
     private static func words(_ text: String) -> String {
-        text.lowercased().filter { $0.isLetter || $0.isNumber }
+        var parts = text.lowercased().split(separator: " ")
+        // The cross that closes a tag is read as a sign at one time and as a letter at another.
+        if parts.count > 1, let last = parts.last, ["x", "\u{445}"].contains(last) { parts.removeLast() }
+        return parts.joined().filter { $0.isLetter || $0.isNumber }
     }
 
     private static func distance(_ a: CGRect, _ b: CGRect) -> Double {

@@ -64,7 +64,9 @@ nonisolated struct TextReader {
                     guard boxes.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) else { return nil }
                     let part = frame.insetBy(dx: -6, dy: -6).applying(CGAffineTransform(scaleX: shot.scale, y: shot.scale))
                     guard let image = shot.image.cropping(to: part) else { return nil }
-                    let words = try await Self.read(image).compactMap(Self.text).joined(separator: " ")
+                    // The other words are of use without this one.
+                    let words = (try? await Self.read(image))?.compactMap(Self.text).joined(separator: " ") ?? ""
+                    try Task.checkCancellation()
                     return words.isEmpty ? nil : (index, Line(text: words, frame: frame))
                 }
             }
