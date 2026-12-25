@@ -151,7 +151,9 @@ public struct Comparison: Sendable {
     /// under it.
     private static func fits(_ entry: ScanFile.Entry, _ reading: Reading, _ text: String) -> Bool {
         let was = entry.inner.rect, frame = entry.outer.rect
-        guard (entry.spacing != nil) == (reading.next != nil), abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
+        // A box of a grid is in a row and in a column.
+        let wasRow = entry.spacing.map { $0.next.rect.minX >= was.maxX }, isRow = reading.next.map { $0.minX >= reading.inner.maxX }
+        guard wasRow == isRow, abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
             words(entry.text ?? "") == words(text) else { return false }
         if !words(text).isEmpty { return true }
         return distance(was, reading.inner) <= 16 && abs(frame.width - reading.outer.width) <= 16
