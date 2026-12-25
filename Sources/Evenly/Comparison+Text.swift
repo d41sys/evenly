@@ -1,11 +1,14 @@
 import EvenlyCore
 
 nonisolated extension Comparison {
-    /// The earlier faults to speak of. A suspect that is certain now is one of them.
+    /// The earlier faults to speak of. A suspect that is certain now is one of them, and so is one that
+    /// was ignored and is not any more.
     func shown(suspects: Bool, _ scan: Scan) -> [Past] {
         past.filter { item in
             let now = item.now.flatMap(scan.entry(at:))
-            return now?.isIgnored != true && (item.entry.isCertain || suspects || now?.isCertain == true)
+            let isMeant = item.entry.isIgnored == true ? item.fate != .stillThere || now?.isIgnored == true
+                : item.fate != .fixed && now?.isIgnored == true
+            return !isMeant && (item.entry.isCertain || suspects || now?.isCertain == true)
         }
     }
 

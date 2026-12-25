@@ -14,7 +14,8 @@ struct IssueList: View {
                 ForEach(model.issues) { issue in
                     IssueRow(issue: issue, isNew: issue.isNew && model.changes != nil, isHovered: model.hovered == issue.id, hover: hover,
                         copy: { Report(model: model, scan: scan, issues: [issue]).copy() },
-                        ignoreOrRestore: model.canIgnore ? { ignoreOrRestore(issue) } : nil)
+                        ignoreOrRestore: model.canIgnore ? { ignoreOrRestore(issue) } : nil,
+                        reach: model.hovered == issue.id ? model.reach(of: issue) : issue.marks.count)
                     .onHover { isInside in
                         withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
                             if isInside {

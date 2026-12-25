@@ -65,12 +65,6 @@ public struct Comparison: Sendable {
                 if fate == .fixed, let partner, windows[partner].scale != picture.scale { fate = .notSeen }
                 // A corner is looked at only when the gaps are even, so this one is not new either.
                 let wasHidden = fate == .fixed && entry.evenGap != nil
-                if entry.isIgnored == true {
-                    // Ignored then and the same now. With another gap it is a new fault.
-                    if let place, let finding = boxes[place.box].reading.finding,
-                        Ignored(entry).fits(ScanFile.Entry(finding, text: boxes[place.box].text)) { known.insert(place) }
-                    continue
-                }
                 if fate == .stillThere || wasHidden, let place { known.insert(place) }
                 past.append(Past(picture: picture.picture, entry: entry, fate: fate, now: fate == .notSeen ? nil : place))
             }
