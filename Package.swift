@@ -5,7 +5,8 @@ let package = Package(
     name: "Evenly",
     platforms: [.macOS(.v26)],
     targets: [
-        .target(name: "EvenlyCore"),
+        // Without the optimizer a picture of a whole window takes minutes to check, also in a test.
+        .target(name: "EvenlyCore", swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(
             name: "Evenly", dependencies: ["EvenlyCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]

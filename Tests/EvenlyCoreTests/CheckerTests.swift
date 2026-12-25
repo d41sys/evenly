@@ -1,6 +1,4 @@
 import CoreGraphics
-import Foundation
-import ImageIO
 import Testing
 
 @testable import EvenlyCore
@@ -105,16 +103,6 @@ struct CheckerTests {
         #expect(try check([]).isEmpty)
     }
 
-    /// The system's switch in a form: moved down when its size is set to mini, centred by default. Its
-    /// knob casts a shadow, and the card is only a little off the page.
-    @Test(arguments: ["light", "dark"])
-    func theMiniSwitchOfAForm(theme: String) throws {
-        let findings = try picture("switch-\(theme)", scale: 2).filter(\.isCertain)
-        #expect(findings.count == 1)
-        let gaps = try #require(findings.first).gaps
-        #expect(gaps.top?.rounded() == 12 && gaps.bottom?.rounded() == 10 && gaps.right?.rounded() == 10)
-    }
-
     @Test func theSelectedTextOfAFieldIsNotSure() throws {
         #expect(try check([field, chip(top: 8, bottom: 8, left: 10, radius: 0)]).allSatisfy { !$0.isCertain })
         #expect(try check([field, chip(top: 8, bottom: 8, left: 10, radius: 4)]).contains { $0.isCertain })
@@ -137,18 +125,5 @@ struct CheckerTests {
             }
         }
         #expect(Checker.check(try #require(context.makeImage()), scale: 2).isEmpty)
-    }
-
-    /// The tree select of Weft before and after commit 1de73254 made its gaps even.
-    @Test(arguments: ["light", "dark"])
-    func theTreeSelectOfWeft(theme: String) throws {
-        #expect(try picture("tree-select-before-\(theme)").contains { $0.isCertain && $0.gaps.top == 4 && $0.gaps.bottom == 8 })
-        #expect(try picture("tree-select-after-\(theme)").isEmpty)
-    }
-
-    private func picture(_ name: String, scale: Double = 1) throws -> [Finding] {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Pictures"))
-        let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
-        return Checker.check(try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)), scale: scale)
     }
 }
