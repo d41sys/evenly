@@ -46,6 +46,7 @@ struct ResultsView: View {
 
     private var headline: String {
         guard let scan = model.scan else { return "Evenly" }
+        if scan.boxCount == 0 { return "Nothing to measure" }
         let count = scan.certain.reduce(0) { $0 + $1.marks.count }
         return count == 0 ? "No uneven gaps" : "\(count) uneven \(count == 1 ? "gap" : "gaps")"
     }
@@ -55,7 +56,9 @@ struct ResultsView: View {
         if !model.issues.isEmpty {
             IssueList(model: model, scan: scan, mostRows: Self.mostRows)
         } else {
-            message(nil, detail: "Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes").")
+            message(nil, detail: scan.boxCount == 0
+                ? "No box close to the edge of another was found."
+                : "Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes").")
         }
         if let problem = model.ignoreProblem { message(nil, detail: problem) }
         if !scan.suspected.isEmpty || !scan.ignored.isEmpty {

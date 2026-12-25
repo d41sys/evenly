@@ -10,8 +10,10 @@ nonisolated struct Scan: Sendable {
     private(set) var ignored: [Issue] = []
     /// What became of the faults of an earlier scan; nil when there is none of this page.
     private(set) var comparison: Comparison?
-    /// How many boxes were looked at.
-    let boxCount: Int
+    /// How many boxes were measured against their frame in each shot, so that "nothing wrong" can be
+    /// told from "nothing seen".
+    let boxCounts: [Int]
+    var boxCount: Int { boxCounts.reduce(0, +) }
     /// False when the words could not be read, so no box can be told from another like it.
     private(set) var hasWords = false
 
@@ -21,10 +23,9 @@ nonisolated struct Scan: Sendable {
 
     @concurrent
     init(_ shots: [WindowShot], ignoring: [Ignored] = []) async {
-        var seen: [[Seen]] = [], boxCount = 0
+        var seen: [[Seen]] = []
         for (index, shot) in shots.enumerated() {
             let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init)
-            boxCount += checker?.boxCount ?? 0
             seen.append((checker?.readings() ?? []).compactMap { reading in
                 let onScreen = reading.inner.offsetBy(dx: shot.frame.minX, dy: shot.frame.minY)
                 let isCovered = shots[..<index].contains { $0.frame.contains(onScreen) }
@@ -33,14 +34,15 @@ nonisolated struct Scan: Sendable {
         }
         self.shots = shots
         self.ignoring = ignoring
-        self.boxCount = boxCount
+        boxCounts = seen.map { Set($0.map(\.reading.inner)).count }
         self.seen = seen
         group()
     }
 
     var file: ScanFile {
-        ScanFile(pictures: zip(shots, seen).map { shot, seen in
-            ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, findings: seen.compactMap { item in
+        ScanFile(pictures: zip(zip(shots, boxCounts), seen).map { pair, seen in
+            let (shot, boxes) = pair
+            return ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: boxes, findings: seen.compactMap { item in
                 item.reading.finding.map { entry($0, item) }
             })
         })

@@ -61,7 +61,7 @@ struct IgnoreTests {
             let now = finding(gaps)
             let reading = Reading(inner: now.inner, outer: now.outer, gaps: gaps, finding: now)
             return Comparison(
-                earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, findings: [old])]),
+                earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, boxes: 3, findings: [old])]),
                 now: [.init(picture: "a", size: size, scale: 2, boxes: [(reading, "Save")])])
         }
         let same = compare(Sides(top: 4, bottom: 8, left: 4, right: nil))
