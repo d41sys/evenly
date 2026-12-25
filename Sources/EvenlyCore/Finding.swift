@@ -31,16 +31,15 @@ public struct Reading: Sendable {
     public var next: CGRect?
     public let finding: Finding?
 
-    /// Whether it is the same box with the same gaps, to a hundredth of a point.
+    /// Whether the gaps are the same, to a hundredth of a point. The box may have moved with its frame,
+    /// or grown, as the bar of a progress does.
     public func measures(sameAs other: Reading) -> Bool {
-        func isSame(_ a: CGRect?, _ b: CGRect?) -> Bool {
+        func isSame(_ a: Double?, _ b: Double?) -> Bool {
             guard let a, let b else { return a == nil && b == nil }
-            return [a.minX - b.minX, a.minY - b.minY, a.maxX - b.maxX, a.maxY - b.maxY].allSatisfy { abs($0) <= 0.01 }
+            return abs(a - b) <= 0.01
         }
-        return isSame(inner, other.inner) && isSame(outer, other.outer) && isSame(next, other.next)
-            && [Side.top, .bottom, .left, .right].allSatisfy { side in
-                guard let gap = gaps[side], let past = other.gaps[side] else { return gaps[side] == nil && other.gaps[side] == nil }
-                return abs(gap - past) <= 0.01
-            }
+        return Side.allCases.allSatisfy { isSame(gaps[$0], other.gaps[$0]) }
+            && isSame(next.map { $0.minX - inner.maxX }, other.next.map { $0.minX - other.inner.maxX })
+            && isSame(next.map { $0.minY - inner.maxY }, other.next.map { $0.minY - other.inner.maxY })
     }
 }
