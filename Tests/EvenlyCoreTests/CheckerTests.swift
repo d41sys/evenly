@@ -104,10 +104,17 @@ struct CheckerTests {
     }
 
     @Test func theSelectedTextOfAFieldIsNotSure() throws {
-        #expect(try check([field, chip(top: 8, bottom: 8, left: 10, radius: 0)]).allSatisfy { !$0.isCertain })
-        #expect(try check([field, chip(top: 8, bottom: 8, left: 10, radius: 4)]).contains { $0.isCertain })
-        // A square box that sits too high is no selection.
-        #expect(try check([field, chip(top: 4, bottom: 8, left: 8, radius: 0)]).contains { $0.isCertain })
+        let box = chip(top: 8, bottom: 8, left: 10, radius: 0)
+        func letter(at x: Double) -> Shape {
+            Shape(rect: CGRect(x: x, y: box.rect.midY - 5, width: 2, height: 10), radius: 0, white: 0)
+        }
+        #expect(try check([field, box, letter(at: box.rect.minX + 1)]).allSatisfy { !$0.isCertain })
+        #expect(try check([field, box, letter(at: box.rect.maxX - 3)]).allSatisfy { !$0.isCertain })
+        // The words of a button are away from its edges, also when it has a line around it.
+        #expect(try check([field, box, letter(at: box.rect.minX + 8)]).contains { $0.isCertain })
+        var lined = box
+        lined.line = 0.5
+        #expect(try check([field, lined, letter(at: box.rect.minX + 8)]).contains { $0.isCertain })
     }
 
     @Test func aGradientHasNoBoxes() throws {

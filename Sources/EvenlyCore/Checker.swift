@@ -70,14 +70,22 @@ public struct Checker {
             let fillsHeight = gaps.top != nil && gaps.bottom != nil
             let isTight = least <= Self.tight && most <= Self.tightest && most <= 3 * least
             let isControl = box.height / map.scale <= Self.tallest
-            // The selected text of a field is a square box in a rounded one, centred in its height and
-            // as far in as the text is.
-            let isCentred = abs((gaps.top ?? 0) - (gaps.bottom ?? 0)) <= same
-            let isSelection = box.isSquare && !frame.isSquare && isCentred
-            let isCertain = fillsHeight && isTight && isControl && !isSelection && !frame.isCut
+            let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box) && !frame.isCut
             return [finding(.gap(even: even(gaps)), certain: isCertain)]
         }
         return cornerFault(box, frame, gaps).map { [finding($0, certain: false)] } ?? []
+    }
+
+    /// Whether this is the background of selected text: a square box with letters right at its left or
+    /// right edge. A button keeps its words away from its edges.
+    private func isSelectedText(_ box: Box) -> Bool {
+        guard box.isSquare else { return false }
+        // Past a line around the box, which would look like letters along its top and bottom.
+        let margin = Int(2 * map.scale), rows = Int(box.minY) + margin..<Int(box.maxY) - margin
+        guard let first = rows.first else { return false }
+        func hasLetters(_ x: Int) -> Bool { rows.contains { distance(map[x, first], map[x, $0]) > 24 } }
+        let left = Int(box.minX.rounded(.up)), right = Int(box.maxX) - 1
+        return (0..<margin).contains { hasLetters(left + $0) || hasLetters(right - $0) }
     }
 
     /// The gap that would be right: the one above and below when both are known, as the height of a

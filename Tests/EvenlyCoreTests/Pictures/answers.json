@@ -141,5 +141,11 @@
   ]},
   {"picture": "tree-select-before-light.png", "scale": 1, "marks": [
     {"answer": "fault", "box": [20, 83, 78, 24], "gaps": {"top": 4, "bottom": 8, "left": 4}}
+  ]},
+  {"picture": "selected-text-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [36, 196, 49.5, 20], "gaps": {"top": 8, "bottom": 8, "left": 12}}
+  ]},
+  {"picture": "selected-text-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [36, 196, 49.5, 20], "gaps": {"top": 8, "bottom": 8, "left": 12}}
   ]}
 ]
