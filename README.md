@@ -48,7 +48,7 @@ cd build/Evenly.app/Contents/MacOS
 | Option | What it does |
 |---|---|
 | `--app` | Measures the front window of an app, by its name, bundle identifier or process id |
-| `--scale` | The pixels for each point in a saved picture: 2 for Retina. A screenshot made by macOS says it itself |
+| `--scale` | The pixels for each point in a saved picture: 2 for Retina, 1 for other screens. A Retina screenshot made by macOS says it itself |
 | `--all` | Prints the suspects too |
 | `--json` | Prints everything that was found, with exact numbers, for a program to read. `boxes` is how many boxes were measured. Its `version` goes up when an older reader would misunderstand it |
 | `--against` | Compares with an earlier `--json` file |
@@ -69,7 +69,7 @@ With `--app` macOS asks for the Screen Recording permission of your terminal, no
 |---|---|
 | 0 | No uneven gaps. With `--against`: all are fixed and none is new |
 | 1 | At least one uneven gap. With `--against`: one is still there, new or not seen |
-| 2 | A wrong argument, or something that could not be measured |
+| 2 | A wrong argument, or something that could not be measured, such as a picture without a box near the edge of another |
 
 ## Tests
 

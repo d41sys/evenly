@@ -9,7 +9,6 @@ struct Report {
     let issues: [Issue]
 
     func copy() {
-        Self.removeOldFiles()
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text(pictures: savePictures()), forType: .string)
     }
