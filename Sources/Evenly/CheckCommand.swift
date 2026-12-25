@@ -241,24 +241,33 @@ struct CheckCommand {
     }
 
     /// The windows as they are once two scans in a row measure the same, as an app that was just opened
-    /// may still move its boxes. False when they went on for three seconds.
+    /// may still move its boxes, or have no window yet. False when they went on for three seconds.
     private func still(_ app: NSRunningApplication, _ ignoring: [Ignored]) async throws -> (Scan, Bool) {
-        let end = ContinuousClock.now + .seconds(3)
-        var last = await Scan(try await windows(of: app), ignoring: ignoring)
-        repeat {
-            try await Task.sleep(for: .milliseconds(150))
-            let next = await Scan(try await windows(of: app), ignoring: ignoring)
-            if next.measures(sameAs: last) { return (next, true) }
-            last = next
-        } while ContinuousClock.now < end
-        return (last, false)
-    }
-
-    private func windows(of app: NSRunningApplication) async throws -> [WindowShot] {
         guard CGPreflightScreenCaptureAccess() else {
             throw Failure("Screen recording is off for the app that runs this command. "
                 + "Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen that app.")
         }
+        let end = ContinuousClock.now + .seconds(3)
+        var last = await scan(app, ignoring)
+        repeat {
+            try await Task.sleep(for: .milliseconds(150))
+            let next = await scan(app, ignoring)
+            if let before = try? last.get(), let now = try? next.get(), now.measures(sameAs: before) { return (now, true) }
+            last = next
+        } while ContinuousClock.now < end
+        return (try last.get(), false)
+    }
+
+    /// A window may close while its picture is taken.
+    private func scan(_ app: NSRunningApplication, _ ignoring: [Ignored]) async -> Result<Scan, any Error> {
+        do {
+            return .success(await Scan(try await windows(of: app), ignoring: ignoring))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func windows(of app: NSRunningApplication) async throws -> [WindowShot] {
         let shots = try await WindowCapture.shots(of: app.processIdentifier)
         guard !shots.isEmpty else { throw Failure("\(app.localizedName ?? "The app") has no window on the screen") }
         return shots
