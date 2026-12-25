@@ -112,7 +112,7 @@ struct CheckCommand {
     /// Prints what became of each earlier fault, and what is new. True when all of them are fixed and
     /// nothing is new.
     private func show(_ comparison: Comparison, _ scan: Scan) -> Bool {
-        let past = comparison.past.filter { $0.entry.isCertain || showsSuspects }
+        let past = comparison.shown(suspects: showsSuspects, scan)
         let new = comparison.new.sorted { ($0.window, $0.box) < ($1.window, $1.box) }
             .compactMap { place in scan.entry(at: place).map { (place, $0) } }
         if !isJSON {
@@ -124,7 +124,11 @@ struct CheckCommand {
             }
         }
         // With --json the document is all there is on the output.
-        let counts = comparison.counts(showsSuspects: showsSuspects, scan)
+        let counts = comparison.counts(suspects: showsSuspects, scan)
+        for item in comparison.resized {
+            complain("\(item.picture) was \(item.was.width.short)×\(item.was.height.short) and is "
+                + "\(item.now.width.short)×\(item.now.height.short) now, so its page may be laid out in another way")
+        }
         if isJSON { complain(counts) } else { print(counts) }
         return past.allSatisfy { $0.fate == .fixed } && !new.contains { $0.1.isCertain }
     }
@@ -137,15 +141,12 @@ struct CheckCommand {
 
     private func read(_ path: String) throws -> ScanFile {
         guard let data = FileManager.default.contents(atPath: path) else { throw Failure("Cannot read \(path)") }
-        guard let file = try? JSONDecoder().decode(ScanFile.self, from: data), file.version == ScanFile.version
-        else { throw Failure("\(path) was not made by this version of Evenly check --json") }
+        guard let file = ScanFile(data) else { throw Failure("\(path) was not made by this version of Evenly check --json") }
         return file
     }
 
     private func windows(of name: String) async throws -> [WindowShot] {
-        // Opened as an app and not run by a program, this has the permission that was given to Evenly,
-        // and whoever opened it could read windows it may not see itself.
-        guard getppid() != 1 else { throw Failure("Run this command from a terminal") }
+        guard !hasOwnPermission else { throw Failure("Run this command from a terminal") }
         let running = NSWorkspace.shared.runningApplications.filter {
             $0.activationPolicy != .prohibited && $0.processIdentifier != getpid()
         }
@@ -165,6 +166,16 @@ struct CheckCommand {
         let shots = try await WindowCapture.shots(of: app.processIdentifier)
         guard !shots.isEmpty else { throw Failure("\(name) has no window on the screen") }
         return shots
+    }
+
+    /// Whether macOS asks for Evenly's permission and not for that of the program that runs this, as
+    /// when it was opened as an app. Whoever did so could read windows it may not see itself.
+    private var hasOwnPermission: Bool {
+        typealias Responsible = @convention(c) (pid_t) -> pid_t
+        // No header has it, and without it only the plain way of opening an app is seen.
+        guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
+        else { return getppid() == 1 }
+        return unsafeBitCast(found, to: Responsible.self)(getpid()) == getpid()
     }
 
     private func complain(_ text: String) {

@@ -39,7 +39,7 @@ struct Report {
         }
         if let command = checkCommand() {
             lines += [
-                "", "## Check the fix", "", "Build and open the app at the same page and window size, then run:", "",
+                "", "## Check the fix", "", "Build and open the app at the same page, scrolled to the same place, in a window of the same size. Then run:", "",
                 "    \(command)", "",
                 "It says what became of each fault: fixed, still there, new, or not seen. Only \"fixed\" proves a fix. "
                     + "It ends with 0 when all are fixed and none is new.",
@@ -58,10 +58,7 @@ struct Report {
             (try? data.write(to: file)) != nil else { return nil }
         let words = [program, "check", "--app", model.appID, "--against", file.path(percentEncoded: false)]
             + (issues.contains { !$0.finding.isCertain } ? ["--all"] : [])
-        return words.map { word in
-            word.allSatisfy { $0.isLetter || $0.isNumber || "-_./".contains($0) }
-                ? word : "'" + word.replacing("'", with: "'\\''") + "'"
-        }.joined(separator: " ")
+        return words.map { "'" + $0.replacing("'", with: "'\\''") + "'" }.joined(separator: " ")
     }
 
     private static let folder = URL.temporaryDirectory.appending(path: "Evenly")

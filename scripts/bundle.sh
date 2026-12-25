@@ -26,6 +26,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-codesign --force --sign "$CERTIFICATE" --requirements \
+codesign --force --options runtime --sign "$CERTIFICATE" --requirements \
     "=designated => identifier \"dev.d41sy.evenly\" and certificate leaf = H\"$CERTIFICATE\"" "$APP"
 echo "$APP"

@@ -30,11 +30,13 @@ public struct Comparison: Sendable {
 
     public struct Window: Sendable {
         let picture: String
+        let size: CGSize
         let scale: Double
         let boxes: [(reading: Reading, text: String)]
 
-        public init(picture: String, scale: Double, boxes: [(reading: Reading, text: String)]) {
+        public init(picture: String, size: CGSize, scale: Double, boxes: [(reading: Reading, text: String)]) {
             self.picture = picture
+            self.size = size
             self.scale = scale
             self.boxes = boxes
         }
@@ -43,12 +45,19 @@ public struct Comparison: Sendable {
     public private(set) var past: [Past] = []
     /// The faults that were not there before.
     public private(set) var new: Set<Place> = []
+    /// The pictures whose window has another size now, where a page may be laid out in another way.
+    public private(set) var resized: [(picture: String, was: CGSize, now: CGSize)] = []
 
     public init(earlier: ScanFile, now windows: [Window]) {
-        let partners = Self.partners(of: earlier.pictures.map(\.picture), in: windows.map(\.picture))
+        let partners = Self.partners(of: earlier.pictures, in: windows)
         var known: Set<Place> = []
         for (picture, partner) in zip(earlier.pictures, partners) {
             let boxes = partner.map { windows[$0].boxes } ?? []
+            let was = CGSize(width: picture.width, height: picture.height)
+            // A fix may change a window by a few points.
+            if let now = partner.map({ windows[$0].size }), abs(now.width - was.width) > 16 || abs(now.height - was.height) > 16 {
+                resized.append((picture.picture, was, now))
+            }
             for (entry, box) in zip(picture.findings, Self.matches(of: picture.findings, in: boxes)) {
                 let place = partner.flatMap { window in box.map { Place(window: window, box: $0) } }
                 var fate = box.map { Self.fate(of: entry, now: boxes[$0].reading) } ?? .notSeen
@@ -72,24 +81,46 @@ public struct Comparison: Sendable {
         switch now.finding?.fault {
         case .gap where entry.evenGap != nil: return .stillThere
         case .corner where entry.corner != nil: return .stillThere
+        case .spacing: return .stillThere
         // Uneven gaps hide what the corner is like.
         case .gap: return .notSeen
+        // The gaps of a row are read only when they agree, or when one of them does not.
+        case nil where entry.spacing != nil: return .fixed
         default:
             let sides = Side.allCases.filter { entry.gaps[$0.rawValue] != nil }
-            return sides.allSatisfy { now.gaps[$0] != nil } ? .fixed : .notSeen
+            // The check never finds a fault with fewer than two sides.
+            return sides.count >= 2 && sides.allSatisfy { now.gaps[$0] != nil } ? .fixed : .notSeen
         }
     }
 
-    /// The window now for each earlier one: the one of the same name, or the only one left.
-    private static func partners(of earlier: [String], in now: [String]) -> [Int?] {
+    /// The window now for each earlier one: the one of the same name, or the only one left. Of
+    /// several with one name it is the one that has the most of the earlier faults' boxes.
+    private static func partners(of earlier: [ScanFile.Picture], in now: [Window]) -> [Int?] {
         func name(_ path: String) -> String { path.split(separator: "/").last.map(String.init) ?? "" }
-        var left = Array(now.indices)
-        var partners = earlier.map { picture -> Int? in
-            guard let at = left.firstIndex(where: { name(now[$0]) == name(picture) }) else { return nil }
-            return left.remove(at: at)
+        var left = Array(now.indices), unsure: Set<Int> = []
+        var partners = [Int?](repeating: nil, count: earlier.count)
+        // Those without a fault take what the others leave.
+        for index in earlier.indices.sorted(by: { (earlier[$0].findings.isEmpty ? 1 : 0, $0) < (earlier[$1].findings.isEmpty ? 1 : 0, $1) }) {
+            let picture = earlier[index]
+            let fitting = left.filter { name(now[$0].picture) == name(picture.picture) }.map { window in
+                let boxes = now[window].boxes
+                let fates = matches(of: picture.findings, in: boxes).enumerated().map { entry, box in
+                    box.map { fate(of: picture.findings[entry], now: boxes[$0].reading) }
+                }
+                let isSameSize = abs(now[window].size.width - picture.width) <= 1 && abs(now[window].size.height - picture.height) <= 1
+                return (window: window, fates: fates, score: 2 * fates.count { $0 != nil } + (isSameSize ? 1 : 0))
+            }
+            guard let most = fitting.map(\.score).max() else { continue }
+            let best = fitting.filter { $0.score == most }
+            if best.allSatisfy({ $0.fates == best[0].fates }) {
+                partners[index] = best[0].window
+                left.removeAll { $0 == best[0].window }
+            } else {
+                unsure.insert(index)
+            }
         }
         let alone = partners.indices.filter { partners[$0] == nil }
-        if alone.count == 1, left.count == 1 { partners[alone[0]] = left[0] }
+        if alone.count == 1, left.count == 1, !unsure.contains(alone[0]) { partners[alone[0]] = left[0] }
         return partners
     }
 
@@ -120,7 +151,7 @@ public struct Comparison: Sendable {
     /// under it.
     private static func fits(_ entry: ScanFile.Entry, _ reading: Reading, _ text: String) -> Bool {
         let was = entry.inner.rect, frame = entry.outer.rect
-        guard abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
+        guard (entry.spacing != nil) == (reading.next != nil), abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
             words(entry.text ?? "") == words(text) else { return false }
         if !words(text).isEmpty { return true }
         return distance(was, reading.inner) <= 16 && abs(frame.width - reading.outer.width) <= 16

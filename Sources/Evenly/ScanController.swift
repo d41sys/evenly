@@ -33,7 +33,7 @@ final class ScanController {
         close()
         let process = app.processIdentifier
         measured = process
-        let model = ScanModel(appName: app.localizedName ?? "App", appID: app.bundleIdentifier ?? "\(process)")
+        let model = ScanModel(appName: app.localizedName ?? "App", appID: app.bundleIdentifier ?? app.localizedName ?? "\(process)")
         let window = WindowList.front(of: process).last?.frame
         guard let screen = screen(of: window) ?? NSScreen.main else { return }
 

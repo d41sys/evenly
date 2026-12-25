@@ -12,8 +12,8 @@ struct ScanFileTests {
         let corner = Finding(
             fault: .corner(inner: 4, outer: 12, wanted: 8), isCertain: false, inner: gap.inner, outer: gap.outer,
             gaps: Sides(top: 4, bottom: 4, left: 4, right: nil))
-        let data = try ScanFile(pictures: [.init(picture: "a.png", scale: 2, findings: [.init(gap, text: "Save"), .init(corner)])]).encoded()
-        let read = try JSONDecoder().decode(ScanFile.self, from: data)
+        let data = try ScanFile(pictures: [.init(picture: "a.png", size: CGSize(width: 400, height: 200), scale: 2, findings: [.init(gap, text: "Save"), .init(corner)])]).encoded()
+        let read = try #require(ScanFile(data))
 
         #expect(read.version == ScanFile.version && read.pictures.map(\.picture) == ["a.png"])
         let entries = read.pictures[0].findings
@@ -21,5 +21,11 @@ struct ScanFileTests {
         #expect(entries[0].inner.rect == gap.inner && entries[0].outer.rect == gap.outer)
         #expect(entries[0].gaps == ["top": 4.25, "bottom": 7.75, "left": 4] && entries[0].evenGap == 6 && entries[0].text == "Save")
         #expect(entries[1].evenGap == nil && entries[1].corner?.wanted == 8)
+    }
+
+    @Test(arguments: ["{}", "[]", "", #"{"version":2,"pictures":[]}"#,
+        #"{"version":1,"pictures":[{"picture":"a","width":1e300,"height":1,"scale":2,"findings":[]}]}"#])
+    func aFileThatIsNoScanIsRefused(text: String) {
+        #expect(ScanFile(Data(text.utf8)) == nil)
     }
 }
