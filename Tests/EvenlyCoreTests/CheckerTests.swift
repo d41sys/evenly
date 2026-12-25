@@ -117,6 +117,13 @@ struct CheckerTests {
         #expect(try check([field, lined, letter(at: box.rect.minX + 8)]).contains { $0.isCertain })
     }
 
+    @Test(arguments: [4.0, 5, 6])
+    func aSquareBoxInARoundCornerIsSeen(left: Double) throws {
+        let findings = try check([field, chip(top: 4, bottom: 8, left: left, radius: 0)])
+
+        #expect(findings.first?.isCertain == true && findings.first?.gaps.left == left)
+    }
+
     @Test func aGradientHasNoBoxes() throws {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(
