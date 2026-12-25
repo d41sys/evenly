@@ -137,7 +137,9 @@ struct CheckCommand {
             FileHandle.standardOutput.write(data + Data("\n".utf8))
         }
         for (shot, count) in zip(scan.shots, scan.boxCounts) where count == 0 {
-            complain("\(shot.title.isEmpty ? "The window" : shot.title): no box near the edge of another was found, so nothing was measured")
+            complain("\(name(shot.title)): no box near the edge of another was found, so nothing was measured")
+            // A popup of an app may be only words.
+            if app == nil || scan.boxCount == 0 { status = 2 }
         }
         if scan.boxCount > 0 { complain("Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes")") }
         let meant = scan.ignored.reduce(0) { $0 + $1.marks.count }
@@ -146,13 +148,13 @@ struct CheckCommand {
         return isRight ? status : max(status, 1)
     }
 
-    /// A screenshot says 144 dots per inch when two pixels make a point. Many other programs say
-    /// nothing, and a wrong guess makes every fault look half as big, or hides it.
+    /// A Retina screenshot says 144 dots per inch, as two pixels make a point. Other numbers are what
+    /// programs write when they do not know, or are for paper. A wrong guess hides faults.
     private static func scale(of source: CGImageSource) -> Double? {
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        guard let dots = properties?[kCGImagePropertyDPIWidth] as? Double else { return nil }
-        let scale = (dots / 72 * 100).rounded() / 100
-        return (0.5...8).contains(scale) ? scale : nil
+        guard let across = properties?[kCGImagePropertyDPIWidth] as? Double, across == properties?[kCGImagePropertyDPIHeight] as? Double
+        else { return nil }
+        return [2.0, 3].first { abs(across - $0 * 72) < 1 }
     }
 
     /// Prints what is wrong. True when nothing is.
@@ -160,7 +162,7 @@ struct CheckCommand {
         if !isJSON {
             for (picture, entries) in zip(scan.shots, scan.file.pictures) {
                 for entry in entries.findings where entry.isIgnored != true && (entry.isCertain || showsSuspects) {
-                    print("\(picture.title): \(entry.isCertain ? "uneven" : "suspect"): \(line(entry))")
+                    print("\(name(picture.title)): \(entry.isCertain ? "uneven" : "suspect"): \(line(entry))")
                 }
             }
         }
@@ -174,20 +176,25 @@ struct CheckCommand {
         let new = comparison.shownNew(suspects: showsSuspects, scan)
         if !isJSON {
             for item in past {
-                print("\(item.picture): \(item.fate.rawValue): \(line(item.entry))")
+                print("\(name(item.picture)): \(item.fate.rawValue): \(line(item.entry))")
             }
             for (place, entry) in new {
-                print("\(scan.shots[place.window].title): new: \(line(entry))")
+                print("\(name(scan.shots[place.window].title)): new: \(line(entry))")
             }
         }
         // With --json the document is all there is on the output.
         let counts = comparison.counts(suspects: showsSuspects, scan)
         for item in comparison.resized {
-            complain("\(item.picture) was \(item.was.width.short)×\(item.was.height.short) and is "
+            complain("\(name(item.picture)) was \(item.was.width.short)×\(item.was.height.short) and is "
                 + "\(item.now.width.short)×\(item.now.height.short) now, so its page may be laid out in another way")
         }
         if isJSON { complain(counts) } else { print(counts) }
         return comparison.isProven(suspects: showsSuspects, scan)
+    }
+
+    /// The path of a picture, or the title of a window, which may say anything.
+    private func name(_ title: String) -> String {
+        app == nil ? title : title.isEmpty ? "The window" : "“\(title)”"
     }
 
     private func line(_ entry: ScanFile.Entry) -> String {
