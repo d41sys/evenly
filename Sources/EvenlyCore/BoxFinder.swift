@@ -77,25 +77,35 @@ struct BoxFinder {
     /// A quarter circle leaves (1 - pi/4) r² of its square empty. Nil when it is no such curve.
     private func radius(_ drawn: some Collection<Int>) -> Double? {
         // A curve only runs outward. Where a row starts farther in than the one before it, the corner
-        // of a box inside touches the curve there and covers it.
-        var insets = Array(drawn), covered = 0
-        for row in insets.indices.dropFirst() where Double(insets[row] - insets[row - 1]) > map.scale {
-            insets[row] = insets[row - 1]
-            covered += 1
+        // of a box inside touches the curve there and covers it. The curve goes on where it is seen
+        // again.
+        var insets = drawn.map(Double.init), covered: Set<Int> = []
+        var row = 1
+        while row < insets.count {
+            defer { row += 1 }
+            let last = insets[row - 1]
+            guard insets[row] - last > map.scale else { continue }
+            guard let next = insets[row...].firstIndex(where: { $0 <= last + map.scale }) else { return nil }
+            for hidden in row..<next {
+                insets[hidden] = last + (insets[next] - last) * Double(hidden - row + 1) / Double(next - row + 1)
+                covered.insert(hidden)
+            }
+            row = next
         }
-        guard Double(covered) <= 2 * map.scale else { return nil }
-        let empty = Double(insets.reduce(0, +))
+        let empty = insets.reduce(0, +)
         let radius = (empty / (1 - Double.pi / 4)).squareRoot()
+        // With less than half of it in sight it may be any shape.
+        guard Double(covered.count) <= max(2 * map.scale, radius / 2) else { return nil }
         var wrong = 0.0, worst = 0.0
-        for (row, inset) in insets.enumerated() {
+        for (row, inset) in insets.enumerated() where !covered.contains(row) {
             let up = radius - Double(row) - 0.5
             let curve = up > 0 ? radius - (radius * radius - up * up).squareRoot() : 0
-            let off = abs(Double(inset) - curve)
+            let off = abs(inset - curve)
             wrong += off
             // The first rows of a curve are nearly flat, where half a pixel moves the start far.
             if row >= 2 { worst = max(worst, off) }
         }
-        let average = wrong / Double(max(insets.count, 1))
+        let average = wrong / Double(max(insets.count - covered.count, 1))
         return worst <= 1.5 * map.scale && average <= 0.75 * map.scale ? radius : nil
     }
 

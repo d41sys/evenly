@@ -53,7 +53,7 @@ struct CheckerTests {
         let finding = try #require(try check([field, chip(top: 4, bottom: 4, left: 4, radius: 4)]).first)
         #expect(!finding.isCertain)
         guard case .corner(let inner, let outer, let wanted) = finding.fault else { Issue.record("not a corner"); return }
-        #expect(abs(inner - 4) <= 1.5 && abs(outer - 12) <= 1.5 && abs(wanted - 8) <= 1.5)
+        #expect(abs(inner - 4) <= 0.5 && abs(outer - 12) <= 0.5 && abs(wanted - 8) <= 0.5)
     }
 
     @Test func aDotInARingIsADrawing() throws {
@@ -128,6 +128,25 @@ struct CheckerTests {
         let header = Shape(rect: CGRect(x: 40, y: 40, width: 300, height: 44), radius: 0, white: 0.93)
         let button = Shape(rect: CGRect(x: 51, y: 51, width: 80, height: 25), radius: 6, white: 0.75)
         #expect(try check([rule, header, button], scale: 1).contains { $0.isCertain })
+    }
+
+    @Test(arguments: [1.0, 2.0], [6.0, 9, 14, 20])
+    func aRadiusIsReadAsItWasDrawn(scale: Double, radius: Double) throws {
+        let frame = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 60), radius: radius, white: 0.9)
+        let box = Shape(rect: CGRect(x: 44, y: 44, width: 120, height: 52), radius: radius, white: 0.7)
+        let finding = try #require(try check([frame, box], scale: scale).first)
+        guard case .corner(let inner, let outer, _) = finding.fault else { Issue.record("not a corner"); return }
+        #expect(abs(inner - radius) <= 0.75 && abs(outer - radius) <= 0.75)
+    }
+
+    /// The button covers a part of the curve, where the frame was once lost.
+    @Test(arguments: [1.0, 2.0], [nil, 0.75])
+    func aButtonCloseToTheCurveOfItsFrameIsMeasured(scale: Double, line: Double?) throws {
+        for radius in [12.0, 16] {
+            let frame = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 36), radius: radius, white: line == nil ? 0.93 : 0.97, line: line)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 60, height: 24), radius: 8, white: 0.82)
+            #expect(try check([frame, button], scale: scale).contains { $0.isCertain })
+        }
     }
 
     @Test func aGradientHasNoBoxes() throws {

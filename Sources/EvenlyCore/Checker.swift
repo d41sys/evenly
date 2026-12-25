@@ -148,14 +148,18 @@ public struct Checker {
             (.top, .left, \.topLeft), (.top, .right, \.topRight),
             (.bottom, .left, \.bottomLeft), (.bottom, .right, \.bottomRight),
         ]
+        /// Pixels that a curve covers in part are not of the box's own colour, so each corner is read two
+        /// pixels too round, whatever its radius.
+        func radius(_ corner: Double) -> Double { max(0, corner - 2) / map.scale }
+
         for (vertical, horizontal, corner) in corners {
             guard let gap = gaps[vertical], gaps[horizontal] != nil else { continue }
-            let inner = box.corners[keyPath: corner] / map.scale, outer = frame.corners[keyPath: corner] / map.scale
+            let inner = radius(box.corners[keyPath: corner]), outer = radius(frame.corners[keyPath: corner])
             let wanted = outer - gap
             // A pill or a circle is a shape of its own.
             let isPill = inner >= min(box.width, box.height) / map.scale / 2 - 1
             // Past the curve of the frame the corners have nothing to follow.
-            if wanted > 0, gap <= Self.tight, !isPill, abs(inner - wanted) >= 2 {
+            if wanted >= 0.5, gap <= Self.tight, !isPill, abs(inner - wanted) >= 2 {
                 return .corner(inner: inner, outer: outer, wanted: wanted)
             }
         }
