@@ -75,7 +75,15 @@ struct BoxFinder {
 
     /// The radius of a corner from how far each row starts in from the side, from the top row on.
     /// A quarter circle leaves (1 - pi/4) r² of its square empty. Nil when it is no such curve.
-    private func radius(_ insets: some Collection<Int>) -> Double? {
+    private func radius(_ drawn: some Collection<Int>) -> Double? {
+        // A curve only runs outward. Where a row starts farther in than the one before it, the corner
+        // of a box inside touches the curve there and covers it.
+        var insets = Array(drawn), covered = 0
+        for row in insets.indices.dropFirst() where Double(insets[row] - insets[row - 1]) > map.scale {
+            insets[row] = insets[row - 1]
+            covered += 1
+        }
+        guard Double(covered) <= 2 * map.scale else { return nil }
         let empty = Double(insets.reduce(0, +))
         let radius = (empty / (1 - Double.pi / 4)).squareRoot()
         var wrong = 0.0, worst = 0.0
