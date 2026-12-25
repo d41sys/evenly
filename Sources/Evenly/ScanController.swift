@@ -94,7 +94,7 @@ final class ScanController {
         var scan = await Scan(shots, ignoring: model.ignoring)
         // What is new comes first, and what is ignored is known by its words, so the list waits for them
         // rather than change under the pointer.
-        let waits = earlier != nil || !model.ignoring.isEmpty
+        let waits = TextReader.isReady && (earlier != nil || !model.ignoring.isEmpty)
         if waits { scan = await scan.withText(since: earlier) }
         guard !Task.isCancelled else { return }
         model.frames = Dictionary(uniqueKeysWithValues: shots.map { ($0.id, $0.frame) })
@@ -105,7 +105,7 @@ final class ScanController {
 
         async let following: Void = follow(process, shots, model)
         if !waits {
-            let named = await scan.withText()
+            let named = await scan.withText(since: earlier)
             guard !Task.isCancelled else { return }
             scan = named
             model.state = .done(scan)

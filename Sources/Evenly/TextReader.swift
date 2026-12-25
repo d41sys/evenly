@@ -29,6 +29,9 @@ nonisolated struct TextReader {
         return try await request.perform(on: image)
     }
 
+    /// Whether words come at once. Until then a list that waits for them would stay empty for minutes.
+    @MainActor private(set) static var isReady = false
+
     /// Prepares the reader before the first window is looked at.
     @concurrent
     static func warmUp() async {
@@ -36,7 +39,8 @@ nonisolated struct TextReader {
         guard let context = CGContext(
             data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0, space: space,
             bitmapInfo: CGImageAlphaInfo.none.rawValue), let blank = context.makeImage() else { return }
-        _ = try? await read(blank)
+        guard (try? await read(blank)) != nil else { return }
+        await MainActor.run { isReady = true }
     }
 
     @concurrent
