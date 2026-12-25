@@ -19,20 +19,29 @@ nonisolated struct TextReader {
 
     private let lines: [Line]
 
-    /// Loads what the reading needs. The first time after an install that can take a minute.
+    /// The system prepares its reader once for each new copy of a program. That takes a minute or
+    /// more, and until it is done a request can fail.
+    private static func read(_ image: CGImage) async throws -> [RecognizedTextObservation] {
+        for _ in 0..<2 {
+            if let found = try? await request.perform(on: image) { return found }
+            try Task.checkCancellation()
+        }
+        return try await request.perform(on: image)
+    }
+
+    /// Prepares the reader before the first window is looked at.
     @concurrent
     static func warmUp() async {
         let space = CGColorSpaceCreateDeviceGray()
         guard let context = CGContext(
             data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0, space: space,
             bitmapInfo: CGImageAlphaInfo.none.rawValue), let blank = context.makeImage() else { return }
-        _ = try? await request.perform(on: blank)
+        _ = try? await read(blank)
     }
 
     @concurrent
-    init(_ shot: WindowShot) async {
-        let found = (try? await Self.request.perform(on: shot.image)) ?? []
-        lines = found.compactMap { line in
+    init(_ shot: WindowShot) async throws {
+        lines = try await Self.read(shot.image).compactMap { line in
             guard let best = line.topCandidates(1).first, best.confidence >= 0.4 else { return nil }
             return Line(text: best.string, frame: line.boundingBox.toImageCoordinates(shot.frame.size, origin: .upperLeft))
         }

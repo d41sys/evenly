@@ -38,20 +38,23 @@ public struct Checker {
     /// How many boxes were seen, so that "nothing wrong" can be told from "nothing seen".
     public var boxCount: Int { boxes.count }
 
-    public func findings() -> [Finding] {
-        boxes.indices.flatMap { index -> [Finding] in
+    public func findings() -> [Finding] { readings().compactMap(\.finding) }
+
+    /// Every box that is near its frame, also those that sit evenly in it.
+    public func readings() -> [Reading] {
+        boxes.indices.compactMap { index in
             // The boxes are the largest first, so the last one around this is the nearest.
             let box = boxes[index]
-            guard let frame = boxes[..<index].last(where: { $0.holds(box) }) else { return [] }
+            guard let frame = boxes[..<index].last(where: { $0.holds(box) }) else { return nil }
             // A circle in a circle is a drawing, a dial or a radio button.
-            if box.isRound, frame.isRound || box.isHollow { return [] }
+            if box.isRound, frame.isRound || box.isHollow { return nil }
             // A small outline is an icon or an empty checkbox.
-            if box.isHollow, max(box.width, box.height) <= Self.iconSize * map.scale { return [] }
-            return findings(for: box, in: frame)
+            if box.isHollow, max(box.width, box.height) <= Self.iconSize * map.scale { return nil }
+            return reading(of: box, in: frame)
         }
     }
 
-    private func findings(for box: Box, in frame: Box) -> [Finding] {
+    private func reading(of box: Box, in frame: Box) -> Reading? {
         var gaps = Sides<Double?>(top: nil, bottom: nil, left: nil, right: nil)
         for side in Side.allCases {
             let gap = box.gap(to: frame, side) / map.scale
@@ -64,11 +67,14 @@ public struct Checker {
             gaps[side] = gap + line
         }
         let near = Side.allCases.compactMap { gaps[$0] }
-        guard near.count >= 2, let least = near.min(), let most = near.max() else { return [] }
+        guard near.count >= 2, let least = near.min(), let most = near.max() else { return nil }
         let isEven = most - least <= same
 
-        func finding(_ fault: Finding.Fault, certain: Bool) -> Finding {
-            Finding(fault: fault, isCertain: certain, inner: rect(box), outer: rect(frame), gaps: gaps)
+        func reading(_ fault: Finding.Fault?, certain: Bool) -> Reading {
+            let inner = rect(box), outer = rect(frame)
+            return Reading(inner: inner, outer: outer, gaps: gaps, finding: fault.map {
+                Finding(fault: $0, isCertain: certain, inner: inner, outer: outer, gaps: gaps)
+            })
         }
         if !isEven {
             // Only a box that fills the height of its frame is sure to be meant to sit evenly: the
@@ -77,9 +83,9 @@ public struct Checker {
             let isTight = least <= Self.tight && most <= Self.tightest && most <= 3 * least
             let isControl = box.height / map.scale <= Self.tallest
             let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box, in: frame, gaps) && !frame.isCut
-            return [finding(.gap(even: even(gaps)), certain: isCertain)]
+            return reading(.gap(even: even(gaps)), certain: isCertain)
         }
-        return cornerFault(box, frame, gaps).map { [finding($0, certain: false)] } ?? []
+        return reading(cornerFault(box, frame, gaps), certain: false)
     }
 
     /// The width of a thin line that runs along the outside of one side, in points. Nil when there is
@@ -148,7 +154,7 @@ public struct Checker {
             let isPill = inner >= min(box.width, box.height) / map.scale / 2 - 1
             // Past the curve of the frame the corners have nothing to follow.
             if wanted > 0, gap <= Self.tight, !isPill, abs(inner - wanted) >= 2 {
-                return .corner(inner: inner.rounded(), outer: outer.rounded(), wanted: wanted.rounded())
+                return .corner(inner: inner, outer: outer, wanted: wanted)
             }
         }
         return nil

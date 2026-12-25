@@ -12,18 +12,28 @@ final class ScanModel {
     }
 
     let appName: String
+    /// What the command line finds the app by.
+    let appID: String
     var state = State.scanning
     var showsSuspects = false
     var hovered: Issue.ID?
     /// Where each looked-at window is now. One that closed or changed size is not in it.
     var frames: [CGWindowID: CGRect] = [:]
 
-    init(appName: String) {
+    init(appName: String, appID: String) {
         self.appName = appName
+        self.appID = appID
     }
 
     var scan: Scan? {
         if case .done(let scan) = state { scan } else { nil }
+    }
+
+    /// What became of the last scan's faults, as long as any of them is on this page at all.
+    var changes: String? {
+        guard let scan, let comparison = scan.comparison, comparison.past.contains(where: { $0.fate != .notSeen })
+        else { return nil }
+        return comparison.counts(suspects: showsSuspects, scan)
     }
 
     var issues: [Issue] {

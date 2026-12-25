@@ -8,6 +8,7 @@ nonisolated struct Issue: Identifiable, Sendable {
     private(set) var marks: [Mark]
 
     var finding: Finding { marks[0].finding }
+    var isNew: Bool { marks[0].isNew }
 
     var title: String {
         let text = marks.lazy.map(\.text).first { !$0.isEmpty }
@@ -27,14 +28,8 @@ nonisolated struct Issue: Identifiable, Sendable {
         return issues
     }
 
-    mutating func read(_ readers: [CGWindowID: TextReader]) {
-        for index in marks.indices {
-            if let reader = readers[marks[index].window] { marks[index].read(reader) }
-        }
-    }
-
     private func isSame(as mark: Mark) -> Bool {
-        finding.measured == mark.finding.measured && finding.advice == mark.finding.advice
+        isNew == mark.isNew && finding.measured == mark.finding.measured && finding.advice == mark.finding.advice
             && abs(finding.inner.height - mark.finding.inner.height) < 1
     }
 }
