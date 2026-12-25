@@ -1,0 +1,137 @@
+import CoreGraphics
+import Foundation
+
+/// What became of the faults of an earlier scan. A fault is only fixed when its box was found again
+/// and is even now on every side it was measured on.
+public struct Comparison: Sendable {
+    public enum Fate: String, Sendable, Codable {
+        case fixed
+        case stillThere = "still there"
+        /// The page is another one, or the box changed too much to be sure of it.
+        case notSeen = "not seen"
+    }
+
+    /// A box of the scan now, by its window and its place in that window's list.
+    public struct Place: Hashable, Sendable {
+        public let window: Int, box: Int
+
+        public init(window: Int, box: Int) {
+            (self.window, self.box) = (window, box)
+        }
+    }
+
+    public struct Past: Sendable {
+        public let picture: String
+        public let entry: ScanFile.Entry
+        public let fate: Fate
+        /// The box it was found again as.
+        public let now: Place?
+    }
+
+    public struct Window: Sendable {
+        let picture: String
+        let scale: Double
+        let boxes: [(reading: Reading, text: String)]
+
+        public init(picture: String, scale: Double, boxes: [(reading: Reading, text: String)]) {
+            self.picture = picture
+            self.scale = scale
+            self.boxes = boxes
+        }
+    }
+
+    public private(set) var past: [Past] = []
+    /// The faults that were not there before.
+    public private(set) var new: Set<Place> = []
+
+    public init(earlier: ScanFile, now windows: [Window]) {
+        let partners = Self.partners(of: earlier.pictures.map(\.picture), in: windows.map(\.picture))
+        var known: Set<Place> = []
+        for (picture, partner) in zip(earlier.pictures, partners) {
+            let boxes = partner.map { windows[$0].boxes } ?? []
+            for (entry, box) in zip(picture.findings, Self.matches(of: picture.findings, in: boxes)) {
+                let place = partner.flatMap { window in box.map { Place(window: window, box: $0) } }
+                var fate = box.map { Self.fate(of: entry, now: boxes[$0].reading) } ?? .notSeen
+                // With fewer pixels a small fault cannot be seen, which does not make it even.
+                if fate == .fixed, let partner, windows[partner].scale != picture.scale { fate = .notSeen }
+                // A corner is looked at only when the gaps are even, so this one is not new either.
+                let wasHidden = fate == .fixed && entry.evenGap != nil
+                if fate == .stillThere || wasHidden, let place { known.insert(place) }
+                past.append(Past(picture: picture.picture, entry: entry, fate: fate, now: fate == .notSeen ? nil : place))
+            }
+        }
+        for (window, seen) in windows.enumerated() {
+            for (box, item) in seen.boxes.enumerated() where item.reading.finding != nil {
+                let place = Place(window: window, box: box)
+                if !known.contains(place) { new.insert(place) }
+            }
+        }
+    }
+
+    private static func fate(of entry: ScanFile.Entry, now: Reading) -> Fate {
+        switch now.finding?.fault {
+        case .gap where entry.evenGap != nil: return .stillThere
+        case .corner where entry.corner != nil: return .stillThere
+        // Uneven gaps hide what the corner is like.
+        case .gap: return .notSeen
+        default:
+            let sides = Side.allCases.filter { entry.gaps[$0.rawValue] != nil }
+            return sides.allSatisfy { now.gaps[$0] != nil } ? .fixed : .notSeen
+        }
+    }
+
+    /// The window now for each earlier one: the one of the same name, or the only one left.
+    private static func partners(of earlier: [String], in now: [String]) -> [Int?] {
+        func name(_ path: String) -> String { path.split(separator: "/").last.map(String.init) ?? "" }
+        var left = Array(now.indices)
+        var partners = earlier.map { picture -> Int? in
+            guard let at = left.firstIndex(where: { name(now[$0]) == name(picture) }) else { return nil }
+            return left.remove(at: at)
+        }
+        let alone = partners.indices.filter { partners[$0] == nil }
+        if alone.count == 1, left.count == 1 { partners[alone[0]] = left[0] }
+        return partners
+    }
+
+    /// The box each earlier fault is now, no box twice. Nil where none fits, or where two fit alike
+    /// and only one of them is even.
+    private static func matches(of entries: [ScanFile.Entry], in boxes: [(reading: Reading, text: String)]) -> [Int?] {
+        var matches = [Int?](repeating: nil, count: entries.count)
+        let fitting = entries.map { entry in
+            boxes.indices.filter { fits(entry, boxes[$0].reading, boxes[$0].text) }
+                .map { (box: $0, distance: distance(entry.inner.rect, boxes[$0].reading.inner)) }
+                .sorted { $0.distance < $1.distance }
+        }
+        var taken: Set<Int> = []
+        // The surest first, so that a box that stayed in its place is not given to another fault.
+        for index in entries.indices.sorted(by: { (fitting[$0].first?.distance ?? .infinity, $0) < (fitting[$1].first?.distance ?? .infinity, $1) }) {
+            let free = fitting[index].filter { !taken.contains($0.box) }
+            guard let best = free.first else { continue }
+            let alike = free.filter { best.distance > 4 || $0.distance < best.distance + 8 }
+            let fates = Set(alike.map { fate(of: entries[index], now: boxes[$0.box].reading) })
+            guard fates.count == 1 else { continue }
+            taken.insert(best.box)
+            matches[index] = best.box
+        }
+        return matches
+    }
+
+    /// Whether a box may be the earlier one. A fix changes its size by a few points and moves what is
+    /// under it.
+    private static func fits(_ entry: ScanFile.Entry, _ reading: Reading, _ text: String) -> Bool {
+        let was = entry.inner.rect, frame = entry.outer.rect
+        guard abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
+            words(entry.text ?? "") == words(text) else { return false }
+        if !words(text).isEmpty { return true }
+        return distance(was, reading.inner) <= 16 && abs(frame.width - reading.outer.width) <= 16
+            && abs(frame.height - reading.outer.height) <= 16
+    }
+
+    private static func words(_ text: String) -> String {
+        text.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
+    private static func distance(_ a: CGRect, _ b: CGRect) -> Double {
+        max(abs(a.midX - b.midX), abs(a.midY - b.midY))
+    }
+}

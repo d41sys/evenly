@@ -8,11 +8,14 @@ public struct ScanFile: Codable, Sendable {
 
     public struct Picture: Codable, Sendable {
         public var picture: String
+        /// Pixels per point.
+        public var scale: Double
         public var findings: [Entry]
 
-        public init(picture: String, findings: [Finding]) {
+        public init(picture: String, scale: Double, findings: [Entry]) {
             self.picture = picture
-            self.findings = findings.map(Entry.init)
+            self.scale = scale
+            self.findings = findings
         }
     }
 
@@ -39,8 +42,22 @@ public struct ScanFile: Codable, Sendable {
         public var evenGap: Double?
         /// The radii, for a fault in a corner.
         public var corner: Corner?
+        /// The words in the box or beside it.
+        public var text: String?
 
-        public init(_ finding: Finding) {
+        public var finding: Finding {
+            let fault: Finding.Fault = if let corner {
+                .corner(inner: corner.inner, outer: corner.outer, wanted: corner.wanted)
+            } else {
+                .gap(even: evenGap ?? 0)
+            }
+            return Finding(
+                fault: fault, isCertain: isCertain, inner: inner.rect, outer: outer.rect,
+                gaps: Sides(top: gaps["top"], bottom: gaps["bottom"], left: gaps["left"], right: gaps["right"]))
+        }
+
+        public init(_ finding: Finding, text: String = "") {
+            self.text = text.isEmpty ? nil : text
             isCertain = finding.isCertain
             inner = Place(finding.inner)
             outer = Place(finding.outer)
