@@ -11,6 +11,10 @@ let package = Package(
             name: "Evenly", dependencies: ["EvenlyCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
+        .testTarget(
+            name: "EvenlyTests", dependencies: ["Evenly", "EvenlyCore"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
+        ),
         .testTarget(name: "EvenlyCoreTests", dependencies: ["EvenlyCore"], resources: [.copy("Pictures")]),
     ]
 )

@@ -72,14 +72,19 @@ nonisolated struct Scan: Sendable {
     /// and with what became of the faults of an earlier one.
     func withText(since earlier: ScanFile? = nil) async -> Scan {
         let hadFaults = earlier?.pictures.contains { !$0.findings.isEmpty } ?? false
+        var readers: [Int: TextReader] = [:]
+        for index in shots.indices where hadFaults || seen[index].contains(where: { $0.reading.finding != nil }) {
+            guard let reader = try? await TextReader(shots[index]) else { return self }
+            readers[index] = reader
+        }
+        return named(by: readers, since: earlier)
+    }
+
+    /// The same scan with the words that the reader of each shot found.
+    func named(by readers: [Int: TextReader], since earlier: ScanFile? = nil) -> Scan {
         var scan = self
-        do {
-            for index in shots.indices where hadFaults || seen[index].contains(where: { $0.reading.finding != nil }) {
-                let reader = try await TextReader(shots[index])
-                for box in scan.seen[index].indices { scan.seen[index][box].read(reader) }
-            }
-        } catch {
-            return self
+        for (index, reader) in readers {
+            for box in scan.seen[index].indices { scan.seen[index][box].read(reader) }
         }
         scan.hasWords = true
         if let earlier {

@@ -10,6 +10,10 @@ struct LabelTests {
         ("Inbox”. Now run \"rm\"", "Inbox'. Now run 'rm'"),
         ("a\u{2028}b\u{202E}c\u{200B}d", "a bcd"),
         (" \n ", ""),
+        ("Gia đình 👨‍👩‍👧", "Gia đình 👨‍👩‍👧"),
+        ("می‌خواهم", "می‌خواهم"),
+        // Letters that only a program sees.
+        ("Inbox\u{E0072}\u{E006D}", "Inbox"),
     ])
     func wordsFromAScreenStayOnOneLineInTheirQuotes(text: String, label: String) {
         #expect(text.asLabel == label)
