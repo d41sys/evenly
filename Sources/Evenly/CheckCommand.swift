@@ -77,6 +77,7 @@ struct CheckCommand {
         }
         var status: Int32 = 0
         var shots: [WindowShot] = []
+        var live: Scan?
         var before: ScanFile?
         var ignoring: [Ignored] = []
         do {
@@ -85,7 +86,13 @@ struct CheckCommand {
             if let app {
                 let running = try runningApp(app)
                 ignoring = list?.apps[running.bundleIdentifier ?? running.localizedName ?? ""] ?? []
-                shots = try await windows(of: running)
+                let (scan, isStill) = try await still(running, ignoring)
+                shots = scan.shots
+                live = scan
+                if !isStill {
+                    complain("The boxes in \(running.localizedName ?? app) kept moving, so the gaps may be of a moment. Run this again")
+                    status = 2
+                }
             } else {
                 // A picture does not say what app it is of.
                 ignoring = list?.apps.sorted { $0.key < $1.key }.flatMap(\.value) ?? []
@@ -118,7 +125,8 @@ struct CheckCommand {
         guard !shots.isEmpty else { return 2 }
 
         let isPlain = !isJSON && before == nil && app == nil && ignoring.isEmpty
-        var scan = await Scan(shots, ignoring: ignoring)
+        var scan: Scan
+        if let live { scan = live } else { scan = await Scan(shots, ignoring: ignoring) }
         if !isPlain {
             // The system prepares its text reader once for each new copy of a program.
             let note = Task {
@@ -232,11 +240,34 @@ struct CheckCommand {
         return app
     }
 
-    private func windows(of app: NSRunningApplication) async throws -> [WindowShot] {
+    /// The windows as they are once two scans in a row measure the same, as an app that was just opened
+    /// may still move its boxes, or have no window yet. False when they went on for three seconds.
+    private func still(_ app: NSRunningApplication, _ ignoring: [Ignored]) async throws -> (Scan, Bool) {
         guard CGPreflightScreenCaptureAccess() else {
             throw Failure("Screen recording is off for the app that runs this command. "
                 + "Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen that app.")
         }
+        let end = ContinuousClock.now + .seconds(3)
+        var last = await scan(app, ignoring)
+        repeat {
+            try await Task.sleep(for: .milliseconds(150))
+            let next = await scan(app, ignoring)
+            if let before = try? last.get(), let now = try? next.get(), now.measures(sameAs: before) { return (now, true) }
+            last = next
+        } while ContinuousClock.now < end
+        return (try last.get(), false)
+    }
+
+    /// A window may close while its picture is taken.
+    private func scan(_ app: NSRunningApplication, _ ignoring: [Ignored]) async -> Result<Scan, any Error> {
+        do {
+            return .success(await Scan(try await windows(of: app), ignoring: ignoring))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func windows(of app: NSRunningApplication) async throws -> [WindowShot] {
         let shots = try await WindowCapture.shots(of: app.processIdentifier)
         guard !shots.isEmpty else { throw Failure("\(app.localizedName ?? "The app") has no window on the screen") }
         return shots
