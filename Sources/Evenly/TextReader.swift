@@ -46,12 +46,31 @@ nonisolated struct TextReader {
         await MainActor.run { isReady = true }
     }
 
+    /// The text of a line, or nil when the system is not sure of it.
+    private static func text(of line: RecognizedTextObservation) -> String? {
+        line.topCandidates(1).first.flatMap { $0.confidence >= 0.4 ? $0.string : nil }
+    }
+
+    /// Small words in a large picture are often read with doubt, and then right when they are looked at
+    /// alone. That is done for those in `boxes`, which are told apart by their words.
     @concurrent
-    init(_ shot: WindowShot) async throws {
-        lines = try await Self.read(shot.image).compactMap { line in
-            guard let best = line.topCandidates(1).first, best.confidence >= 0.4 else { return nil }
-            return Line(text: best.string, frame: line.boundingBox.toImageCoordinates(shot.frame.size, origin: .upperLeft))
+    init(_ shot: WindowShot, boxes: [CGRect]) async throws {
+        let found = try await Self.read(shot.image)
+        let read = try await withThrowingTaskGroup { group in
+            for (index, line) in found.enumerated() {
+                let frame = line.boundingBox.toImageCoordinates(shot.frame.size, origin: .upperLeft)
+                group.addTask { () -> (Int, Line)? in
+                    if let text = Self.text(of: line) { return (index, Line(text: text, frame: frame)) }
+                    guard boxes.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) else { return nil }
+                    let part = frame.insetBy(dx: -6, dy: -6).applying(CGAffineTransform(scaleX: shot.scale, y: shot.scale))
+                    guard let image = shot.image.cropping(to: part) else { return nil }
+                    let words = try await Self.read(image).compactMap(Self.text).joined(separator: " ")
+                    return words.isEmpty ? nil : (index, Line(text: words, frame: frame))
+                }
+            }
+            return try await group.reduce(into: [Int: Line]()) { if let (index, line) = $1 { $0[index] = line } }
         }
+        lines = found.indices.compactMap { read[$0] }
     }
 
     /// The words in a box; empty when there are none.
