@@ -82,7 +82,7 @@ nonisolated struct Scan: Sendable {
         let hadFaults = earlier?.pictures.contains { !$0.findings.isEmpty } ?? false
         var readers: [Int: TextReader] = [:]
         for index in shots.indices where hadFaults || seen[index].contains(where: { $0.reading.finding != nil }) {
-            guard let reader = try? await TextReader(shots[index]) else { return self }
+            guard let reader = try? await TextReader(shots[index], boxes: seen[index].flatMap { [$0.reading.inner, $0.reading.next].compactMap(\.self) }) else { return self }
             readers[index] = reader
         }
         return named(by: readers, since: earlier)
