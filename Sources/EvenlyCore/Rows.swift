@@ -67,21 +67,23 @@ struct Rows {
             let gap = others.remove(at: index)
             guard let least = others.min(), let most = others.max(), most - least <= agree else { continue }
             let usual = others.reduce(0, +) / Double(others.count)
-            // A gap twice as wide is where one group ends and the next begins.
-            guard abs(gap - usual) >= differ - 0.05, usual >= 1.5, gap < 2 * usual else { return [] }
+            // A gap twice as wide is where one group ends and the next begins, and one half as wide
+            // holds a pair together.
+            guard abs(gap - usual) >= differ - 0.05, usual >= 1.5, gap < 1.95 * usual, usual < 1.95 * gap else { return [] }
             return [reading(index, .spacing(gap: gap, others: usual))]
         }
         return []
     }
 
-    /// Whether nothing is between two boxes: along rays from one to the other the colour stays.
+    /// Whether nothing is between two boxes: along every ray from one to the other the colour stays. A
+    /// heading over a part of a list may be as short as one word.
     private func isClear(_ a: Box, _ b: Box, _ isRow: Bool) -> Bool {
         let from = Int(end(a, isRow).rounded(.up)) + 1, to = Int(start(b, isRow)) - 1
         guard Double(to - from) <= Self.widest * map.scale, to >= from - 2 else { return false }
         guard to > from else { return true }
-        let low = start(a, !isRow), high = end(a, !isRow)
-        return (1...5).allSatisfy { ray in
-            let across = Int(low + (high - low) * Double(ray) / 6)
+        // The corners belong to the edge.
+        let low = Int(start(a, !isRow) + map.scale), high = Int(end(a, !isRow) - map.scale)
+        return stride(from: low, through: high, by: max(1, Int(map.scale))).allSatisfy { across in
             func colour(_ along: Int) -> UInt32 { isRow ? map[along, across] : map[across, along] }
             return (from..<to).allSatisfy { distance(colour($0), colour($0 + 1)) <= 3 }
         }
