@@ -9,6 +9,8 @@ struct IssueRow: View {
     let copy: () -> Void
     /// Nil when the list of what is meant cannot be written.
     let ignoreOrRestore: (() -> Void)?
+    /// How many places that button changes.
+    let reach: Int
 
     @State private var isCopied = false
 
@@ -71,8 +73,7 @@ struct IssueRow: View {
     }
 
     private var help: String {
-        let count = issue.marks.count
-        if issue.isIgnored { return count == 1 ? "Mark this one again" : "Mark all \(count) again" }
-        return count == 1 ? "Ignore this one, as it is meant" : "Ignore all \(count), as they are meant"
+        if issue.isIgnored { return reach == 1 ? "Mark this one again" : "Mark all \(reach) again" }
+        return reach == 1 ? "Ignore this one, as it is meant" : "Ignore all \(reach), as they are meant"
     }
 }

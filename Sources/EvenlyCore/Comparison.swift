@@ -65,12 +65,6 @@ public struct Comparison: Sendable {
                 if fate == .fixed, let partner, windows[partner].scale != picture.scale { fate = .notSeen }
                 // A corner is looked at only when the gaps are even, so this one is not new either.
                 let wasHidden = fate == .fixed && entry.evenGap != nil
-                if entry.isIgnored == true {
-                    // Ignored then and the same now. With another gap it is a new fault.
-                    if let place, let finding = boxes[place.box].reading.finding,
-                        Ignored(entry).fits(ScanFile.Entry(finding, text: boxes[place.box].text)) { known.insert(place) }
-                    continue
-                }
                 if fate == .stillThere || wasHidden, let place { known.insert(place) }
                 past.append(Past(picture: picture.picture, entry: entry, fate: fate, now: fate == .notSeen ? nil : place))
             }
@@ -157,7 +151,9 @@ public struct Comparison: Sendable {
     /// under it.
     private static func fits(_ entry: ScanFile.Entry, _ reading: Reading, _ text: String) -> Bool {
         let was = entry.inner.rect, frame = entry.outer.rect
-        guard (entry.spacing != nil) == (reading.next != nil), abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
+        // A box of a grid is in a row and in a column.
+        let wasRow = entry.spacing.map { $0.next.rect.minX >= was.maxX }, isRow = reading.next.map { $0.minX >= reading.inner.maxX }
+        guard wasRow == isRow, abs(was.width - reading.inner.width) <= 8, abs(was.height - reading.inner.height) <= 8,
             words(entry.text ?? "") == words(text) else { return false }
         if !words(text).isEmpty { return true }
         return distance(was, reading.inner) <= 16 && abs(frame.width - reading.outer.width) <= 16

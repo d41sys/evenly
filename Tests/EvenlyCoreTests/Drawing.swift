@@ -11,6 +11,10 @@ struct Shape {
 
 /// Checks a white picture of 400 by 200 points with these shapes on it.
 func check(_ shapes: [Shape], scale: Double = 2) throws -> [Finding] {
+    Checker.check(try draw(shapes, scale: scale), scale: scale)
+}
+
+func draw(_ shapes: [Shape], scale: Double) throws -> CGImage {
     let width = Int(400 * scale), height = Int(200 * scale)
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = try #require(CGContext(
@@ -33,5 +37,5 @@ func check(_ shapes: [Shape], scale: Double = 2) throws -> [Finding] {
             fill(shape.rect, shape.radius, shape.white)
         }
     }
-    return Checker.check(try #require(context.makeImage()), scale: scale)
+    return try #require(context.makeImage())
 }

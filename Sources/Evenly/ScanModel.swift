@@ -36,6 +36,8 @@ final class ScanModel {
     var changes: String? {
         guard let scan, let comparison = scan.comparison, comparison.past.contains(where: { $0.fate != .notSeen })
         else { return nil }
+        guard !comparison.shown(suspects: showsSuspects, scan).isEmpty || !comparison.shownNew(suspects: showsSuspects, scan).isEmpty
+        else { return nil }
         return comparison.counts(suspects: showsSuspects, scan)
     }
 
@@ -51,22 +53,34 @@ final class ScanModel {
     var ignoring: [Ignored] { store.content.apps[appID] ?? [] }
 
     /// Not before the words are read, as the same box would be ignored by its size alone.
-    var canIgnore: Bool { store.isReadable && scan?.hasWords == true }
+    var canIgnore: Bool { store.problem != .unreadable && scan?.hasWords == true }
 
-    /// Why nothing is ignored, when that is not by choice.
+    /// Why the list of what is meant is not as the person wants it.
     var ignoreProblem: String? {
-        store.isReadable ? nil : "Nothing is ignored, because Evenly cannot read ignored.json."
+        switch store.problem {
+        case nil: nil
+        case .unreadable: "Nothing is ignored, because Evenly cannot read ignored.json."
+        case .unwritable: "That was not saved, because Evenly cannot write ignored.json."
+        }
     }
 
     func ignoreOrRestore(_ issue: Issue) {
         guard let scan else { return }
-        let isDone = store.change { file in
+        store.change { file in
             if issue.isIgnored { file.restore(issue.entries, of: appID) } else { file.ignore(issue.entries, of: appID) }
         }
-        guard isDone else { return }
         hovered = nil
         let changed = scan.ignoring(ignoring)
         if changed.ignored.isEmpty { showsIgnored = false }
         state = .done(changed)
+    }
+
+    /// How many places a press of the button on a row changes. It may be more than are in the row, as a
+    /// gap that is half a point off is another row and the same to the list.
+    func reach(of issue: Issue) -> Int {
+        guard let scan else { return 0 }
+        let meant = Set(issue.entries.map(Ignored.init))
+        return (issue.isIgnored ? scan.ignored : scan.certain + scan.suspected).flatMap(\.entries)
+            .count { entry in meant.contains { $0.fits(entry) } }
     }
 }
