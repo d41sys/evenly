@@ -1,0 +1,145 @@
+[
+  {"picture": "Weft/accordion-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/accordion-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/avatar-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/avatar-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/button-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/button-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/calendar-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/calendar-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/card-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/card-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/checkbox-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/checkbox-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/color-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [33, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 94.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}}
+  ]},
+  {"picture": "Weft/color-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [33, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 35.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 94.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 352.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 293.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [33, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [231, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}},
+    {"answer": "fault", "box": [429, 601.5, 28, 28], "gaps": {"top": 11.5, "bottom": 11.5, "left": 9}}
+  ]},
+  {"picture": "Weft/date-range-picker-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [714, 32, 31, 20], "gaps": {"top": 8, "bottom": 8, "right": 11}}
+  ]},
+  {"picture": "Weft/date-range-picker-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [714, 32, 31, 20], "gaps": {"top": 8, "bottom": 8, "right": 11}}
+  ]},
+  {"picture": "Weft/editor-frame-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [31, 37.5, 160, 28], "gaps": {"top": 13.5, "bottom": 13, "left": 7}}
+  ]},
+  {"picture": "Weft/editor-frame-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [31, 37.5, 160, 28], "gaps": {"top": 13.5, "bottom": 13, "left": 7}}
+  ]},
+  {"picture": "Weft/engine-fields-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-fields-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-media-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-media-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-rtl-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [33, 33, 24, 24], "gaps": {"top": 9, "bottom": 7, "left": 9}},
+    {"answer": "fault", "box": [731, 34, 24, 24], "gaps": {"top": 9, "bottom": 7, "right": 9}}
+  ]},
+  {"picture": "Weft/engine-rtl-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [33, 33, 24, 24], "gaps": {"top": 9, "bottom": 7, "left": 9}},
+    {"answer": "fault", "box": [731, 34, 24, 24], "gaps": {"top": 9, "bottom": 7, "right": 9}}
+  ]},
+  {"picture": "Weft/engine-selection-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-selection-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-surfaces-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/engine-surfaces-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/image-trail-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/image-trail-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/mascot-panel-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [42.5, 35, 33, 33], "gaps": {"top": 11, "bottom": 9.5}}
+  ]},
+  {"picture": "Weft/mascot-panel-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [42.5, 35, 33, 33], "gaps": {"top": 11, "bottom": 9.5}}
+  ]},
+  {"picture": "Weft/model-selector-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [34, 33, 24, 24], "gaps": {"top": 9, "bottom": 9, "left": 10}}
+  ]},
+  {"picture": "Weft/model-selector-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [34, 33, 24, 24], "gaps": {"top": 9, "bottom": 9, "left": 10}}
+  ]},
+  {"picture": "Weft/photo-viewer-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/photo-viewer-light.png", "scale": 2, "marks": [
+    {"answer": "falseAlarm", "box": [645.5, 33, 34, 34], "gaps": {"top": 9, "bottom": 8}, "why": "Centred in the picture; the line at its foot is taken for its edge."},
+    {"answer": "falseAlarm", "box": [91, 33.5, 34, 34], "gaps": {"top": 9, "bottom": 8}, "why": "Centred in the picture; the line at its foot is taken for its edge."}
+  ]},
+  {"picture": "Weft/search-bar-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/search-bar-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/select-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/select-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/sidebar-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/sidebar-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/slider-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/slider-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/split-button-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/split-button-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/switch-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/switch-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tab-bar-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [32, 28, 69, 49], "gaps": {"top": 4, "bottom": 4, "left": 8}}
+  ]},
+  {"picture": "Weft/tab-bar-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [32, 28, 69, 49], "gaps": {"top": 4, "bottom": 4, "left": 8}}
+  ]},
+  {"picture": "Weft/table-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/table-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tabs-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tabs-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tag-input-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tag-input-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toast-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toast-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toggle-group-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toggle-group-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toolbar-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/toolbar-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tooltip-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tooltip-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tree-select-dark.png", "scale": 2, "marks": []},
+  {"picture": "Weft/tree-select-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/workspace-switcher-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [31, 34, 28, 28], "gaps": {"top": 10, "bottom": 10, "left": 7}}
+  ]},
+  {"picture": "Weft/workspace-switcher-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [31, 34, 28, 28], "gaps": {"top": 10, "bottom": 10, "left": 7}}
+  ]},
+  {"picture": "switch-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [454, 25.5, 36, 16], "gaps": {"top": 12, "bottom": 10, "right": 10}}
+  ]},
+  {"picture": "switch-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [454, 25.5, 36, 16], "gaps": {"top": 12, "bottom": 10, "right": 10}}
+  ]},
+  {"picture": "tree-select-after-dark.png", "scale": 1, "marks": []},
+  {"picture": "tree-select-after-light.png", "scale": 1, "marks": []},
+  {"picture": "tree-select-before-dark.png", "scale": 1, "marks": [
+    {"answer": "fault", "box": [20, 83, 78, 24], "gaps": {"top": 4, "bottom": 8, "left": 4}}
+  ]},
+  {"picture": "tree-select-before-light.png", "scale": 1, "marks": [
+    {"answer": "fault", "box": [20, 83, 78, 24], "gaps": {"top": 4, "bottom": 8, "left": 4}}
+  ]}
+]
