@@ -137,6 +137,30 @@ struct CheckerTests {
         #expect(try check([page, picture, badge(top: 6)]).contains { $0.isCertain })
     }
 
+    @Test func aSquareButtonOffTheMiddleIsNoSelectedText() throws {
+        let button = chip(top: 4, bottom: 8, left: 5, radius: 0)
+        let icon = Shape(rect: CGRect(x: button.rect.minX + 1, y: button.rect.minY + 6, width: 8, height: 12), radius: 0, white: 0)
+        #expect(try check([field, button, icon]).contains { $0.isCertain })
+    }
+
+    @Test func aShadowUnderAFrameIsNoLine() throws {
+        // Lighter with every half point down.
+        let shadow = (1...6).reversed().map { step in
+            let out = Double(step) / 2
+            return Shape(rect: CGRect(x: 40, y: 40, width: 300, height: 44 + out), radius: 0, white: 0.70 + 0.045 * out * 2)
+        }
+        let card = Shape(rect: CGRect(x: 40, y: 40, width: 300, height: 44), radius: 0, white: 0.96)
+        let button = Shape(rect: CGRect(x: 49, y: 49, width: 80, height: 27), radius: 6, white: 0.8)
+        #expect(try check(shadow + [card, button]).contains { $0.isCertain })
+    }
+
+    @Test func aThickRuleIsNoLineOfTheFrame() throws {
+        let rule = Shape(rect: CGRect(x: 40, y: 40, width: 300, height: 46), radius: 0, white: 0.6)
+        let header = Shape(rect: CGRect(x: 40, y: 40, width: 300, height: 44), radius: 0, white: 0.93)
+        let button = Shape(rect: CGRect(x: 51, y: 51, width: 80, height: 25), radius: 6, white: 0.75)
+        #expect(try check([rule, header, button], scale: 1).contains { $0.isCertain })
+    }
+
     @Test func aGradientHasNoBoxes() throws {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(

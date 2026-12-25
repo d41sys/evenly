@@ -76,7 +76,7 @@ public struct Checker {
             let fillsHeight = gaps.top != nil && gaps.bottom != nil
             let isTight = least <= Self.tight && most <= Self.tightest && most <= 3 * least
             let isControl = box.height / map.scale <= Self.tallest
-            let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box) && !frame.isCut
+            let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box, in: frame, gaps) && !frame.isCut
             return [finding(.gap(even: even(gaps)), certain: isCertain)]
         }
         return cornerFault(box, frame, gaps).map { [finding($0, certain: false)] } ?? []
@@ -93,7 +93,7 @@ public struct Checker {
         case .left: Int(box.minX.rounded()) - 1
         case .right: Int(box.maxX.rounded())
         }
-        let outward = side == .top || side == .left ? -1 : 1, widest = Int((1.5 * map.scale).rounded())
+        let outward = side == .top || side == .left ? -1 : 1, widest = Int(1.5 * map.scale)
         /// The colour some pixels out from the side; from -1 on it is inside the box.
         func colour(_ along: Int, _ out: Int) -> UInt32? {
             let across = start + out * outward
@@ -105,16 +105,20 @@ public struct Checker {
             let along = Int(from + length * (0.1 + 0.8 * Double(ray) / 8))
             guard let first = colour(along, 0), let inside = colour(along, -2), distance(first, inside) >= 3,
                 let width = (1...widest).first(where: { colour(along, $0).map { distance($0, first) >= 3 } ?? false }),
+                // Past a line is a flat colour. In a shadow it goes on changing.
+                let past = colour(along, width), distance(past, colour(along, width + 2) ?? past) <= 1,
                 line == nil || line!.width == width && distance(line!.colour, first) <= 3 else { return nil }
             line = (first, width)
         }
         return line.map { Double($0.width) / map.scale }
     }
 
-    /// Whether this is the background of selected text: a square box with letters right at its left or
-    /// right edge. A button keeps its words away from its edges.
-    private func isSelectedText(_ box: Box) -> Bool {
-        guard box.isSquare else { return false }
+    /// Whether this is the background of selected text: a square box in a round field, in the middle
+    /// of its height, with letters right at its left or right edge. A button keeps its words away
+    /// from its edges.
+    private func isSelectedText(_ box: Box, in frame: Box, _ gaps: Sides<Double?>) -> Bool {
+        guard box.isSquare, !frame.isSquare, let top = gaps.top, let bottom = gaps.bottom, abs(top - bottom) <= same
+        else { return false }
         // Past a line around the box, which would look like letters along its top and bottom.
         let margin = Int(2 * map.scale), rows = Int(box.minY) + margin..<Int(box.maxY) - margin
         guard let first = rows.first else { return false }
