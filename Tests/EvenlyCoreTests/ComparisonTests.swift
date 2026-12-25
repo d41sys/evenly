@@ -16,6 +16,7 @@ struct ComparisonTests {
         return (Reading(inner: inner, outer: outer, gaps: gaps, finding: isEven ? nil : finding), text)
     }
 
+    private let size = CGSize(width: 400, height: 500)
     private let uneven = Sides<Double?>(top: 4, bottom: 8, left: 4, right: nil)
     private let even = Sides<Double?>(top: 6, bottom: 6, left: 6, right: nil)
 
@@ -25,8 +26,8 @@ struct ComparisonTests {
     ) -> Comparison {
         let entries = before.compactMap { item in item.reading.finding.map { ScanFile.Entry($0, text: item.text) } }
         return Comparison(
-            earlier: ScanFile(pictures: [.init(picture: names.0, scale: 2, findings: entries)]),
-            now: [.init(picture: names.1, scale: scale, boxes: now)])
+            earlier: ScanFile(pictures: [.init(picture: names.0, size: size, scale: 2, findings: entries)]),
+            now: [.init(picture: names.1, size: size, scale: scale, boxes: now)])
     }
 
     @Test func aBoxThatIsEvenNowIsFixed() {
@@ -95,8 +96,39 @@ struct ComparisonTests {
         #expect(compare([box(uneven)], [box(even)], names: ("Draft", "Draft, edited")).past.map(\.fate) == [.fixed])
         let entry = ScanFile.Entry(box(uneven).reading.finding!)
         let result = Comparison(
-            earlier: ScanFile(pictures: [.init(picture: "before/a.png", scale: 2, findings: [entry])]),
-            now: [.init(picture: "after/b.png", scale: 2, boxes: [box(uneven)]), .init(picture: "after/a.png", scale: 2, boxes: [box(even)])])
+            earlier: ScanFile(pictures: [.init(picture: "before/a.png", size: size, scale: 2, findings: [entry])]),
+            now: [.init(picture: "after/b.png", size: size, scale: 2, boxes: [box(uneven)]), .init(picture: "after/a.png", size: size, scale: 2, boxes: [box(even)])])
         #expect(result.past.map(\.now) == [.init(window: 1, box: 0)])
+    }
+
+    private func compare(
+        _ before: [[(reading: Reading, text: String)]], now: [[(reading: Reading, text: String)]]
+    ) -> Comparison {
+        Comparison(
+            earlier: ScanFile(pictures: before.map { boxes in
+                .init(picture: "Untitled", size: size, scale: 2, findings: boxes.compactMap { item in
+                    item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
+                })
+            }),
+            now: now.map { .init(picture: "Untitled", size: size, scale: 2, boxes: $0) })
+    }
+
+    @Test func windowsOfOneNameAreToldApartByTheirBoxes() {
+        let popup = [box(even, text: "Menu")], main = [box(uneven, text: "Save")]
+        // The popup closed, and the two changed places.
+        #expect(compare([popup, main], now: [main]).past.map(\.now) == [.init(window: 0, box: 0)])
+        #expect(compare([popup, main], now: [main, popup]).new.isEmpty)
+        // Two windows of the same page, one of them even: which of them it was is not known.
+        let fixed = [box(even, text: "Save")]
+        #expect(compare([main, fixed], now: [fixed, main]).past.map(\.fate) == [.notSeen])
+    }
+
+    @Test func aFaultWithoutSidesProvesNothing() {
+        var entry = ScanFile.Entry(box(uneven).reading.finding!)
+        entry.gaps = ["Top": 4]
+        let result = Comparison(
+            earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, findings: [entry])]),
+            now: [.init(picture: "a", size: size, scale: 2, boxes: [box(even)])])
+        #expect(result.past.map(\.fate) == [.notSeen])
     }
 }

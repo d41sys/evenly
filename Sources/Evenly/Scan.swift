@@ -36,7 +36,7 @@ nonisolated struct Scan: Sendable {
 
     var file: ScanFile {
         ScanFile(pictures: zip(shots, seen).map { shot, seen in
-            ScanFile.Picture(picture: shot.title, scale: shot.scale, findings: seen.compactMap { item in
+            ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, findings: seen.compactMap { item in
                 item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
             })
         })
@@ -63,7 +63,7 @@ nonisolated struct Scan: Sendable {
         scan.hasWords = true
         if let earlier {
             scan.comparison = Comparison(earlier: earlier, now: zip(shots, scan.seen).map { shot, seen in
-                Comparison.Window(picture: shot.title, scale: shot.scale, boxes: seen.map { ($0.reading, $0.text) })
+                Comparison.Window(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: seen.map { ($0.reading, $0.text) })
             })
         }
         scan.group()

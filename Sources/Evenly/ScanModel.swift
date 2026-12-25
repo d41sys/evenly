@@ -33,7 +33,7 @@ final class ScanModel {
     var changes: String? {
         guard let scan, let comparison = scan.comparison, comparison.past.contains(where: { $0.fate != .notSeen })
         else { return nil }
-        return comparison.counts(showsSuspects: showsSuspects, scan)
+        return comparison.counts(suspects: showsSuspects, scan)
     }
 
     var issues: [Issue] {

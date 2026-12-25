@@ -54,7 +54,7 @@ To prove a fix, save a scan, make the fix, and compare:
 ./Evenly check --app MyApp --against before.json
 ```
 
-Each earlier fault is `fixed`, `still there` or `not seen`, and what a fix broke is `new`. `fixed` means that the same box was found again and is even. "Copy for Agent" puts this command in the text.
+Each earlier fault is `fixed`, `still there` or `not seen`, and what a fix broke is `new`. `fixed` means that the same box was found again and is even. Measure the same page, scrolled to the same place: rows with the same words cannot be told apart. "Copy for Agent" puts this command in the text.
 
 With `--app` macOS asks for the Screen Recording permission of your terminal, not of Evenly.
 
