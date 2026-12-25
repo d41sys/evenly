@@ -63,6 +63,8 @@ To prove a fix, save a scan, make the fix, and compare:
 
 Each earlier fault is `fixed`, `still there` or `not seen`, and what a fix broke is `new`. `fixed` means that the same box was found again and is even. Measure the same page, scrolled to the same place: rows with the same words cannot be told apart. "Copy for Agent" puts this command in the text.
 
+With `--app` it measures until the boxes stand still, for three seconds at most. If they go on moving, it prints what it saw last and ends with 2.
+
 With `--app` macOS asks for the Screen Recording permission of your terminal, not of Evenly.
 
 | Exit code | Meaning |
