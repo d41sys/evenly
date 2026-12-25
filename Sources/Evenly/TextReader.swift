@@ -5,7 +5,7 @@ import Vision
 
 /// The words in a picture of a window, read once for all the boxes in it.
 nonisolated struct TextReader {
-    private struct Line {
+    struct Line {
         let text: String
         /// In points from the top left of the window.
         let frame: CGRect
@@ -19,6 +19,8 @@ nonisolated struct TextReader {
     }
 
     private let lines: [Line]
+
+    init(lines: [Line]) { self.lines = lines }
 
     /// The system prepares its reader once for each new copy of a program. That takes a minute or
     /// more, and until it is done a request can fail.

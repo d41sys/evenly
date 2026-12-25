@@ -187,7 +187,7 @@ struct CheckCommand {
                 + "\(item.now.width.short)×\(item.now.height.short) now, so its page may be laid out in another way")
         }
         if isJSON { complain(counts) } else { print(counts) }
-        return past.allSatisfy { $0.fate == .fixed } && !new.contains { $0.entry.isCertain }
+        return comparison.isProven(suspects: showsSuspects, scan)
     }
 
     private func line(_ entry: ScanFile.Entry) -> String {
