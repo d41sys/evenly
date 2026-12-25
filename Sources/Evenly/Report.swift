@@ -44,7 +44,7 @@ struct Report {
                 "It says what became of each fault: fixed, still there, new, or not seen. Only \"fixed\" proves a fix. "
                     + "It ends with 0 when all are fixed and none is new.",
             ]
-            if issues.count < model.issues.count {
+            if issues.count < model.faults.count {
                 lines.append("The app has other faults that are not in this list. They are printed as \"still there\".")
             }
         }

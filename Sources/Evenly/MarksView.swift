@@ -15,7 +15,7 @@ struct MarksView: View {
             draw(issue, context)
             // The marks of one issue have the same gaps, so the numbers are written once.
             if let mark = issue.marks.first(where: { frames[$0.window] != nil }), let window = frames[mark.window] {
-                labelGaps(of: mark.finding, in: window, context)
+                labelGaps(of: mark.finding, issue.color, in: window, context)
             }
         }
         .accessibilityHidden(true)
@@ -25,12 +25,12 @@ struct MarksView: View {
         var context = context
         context.opacity = hovered == nil || hovered == issue.id ? 1 : 0.25
         for mark in issue.marks {
-            if let window = frames[mark.window] { draw(mark.finding, issue.id, in: window, context) }
+            if let window = frames[mark.window] { draw(mark.finding, issue, in: window, context) }
         }
     }
 
-    private func draw(_ finding: Finding, _ number: Int, in window: CGRect, _ context: GraphicsContext) {
-        let color = finding.isCertain ? Color.red : .orange
+    private func draw(_ finding: Finding, _ issue: Issue, in window: CGRect, _ context: GraphicsContext) {
+        let color = issue.color
         let inner = finding.inner.offsetBy(dx: window.minX, dy: window.minY)
         for side in Side.allCases {
             guard let gap = finding.gaps[side] else { continue }
@@ -42,7 +42,7 @@ struct MarksView: View {
             context.stroke(Path(next.insetBy(dx: -0.75, dy: -0.75)), with: .color(color), lineWidth: 1.5)
         }
 
-        let text = context.resolve(Text(number, format: .number).font(.caption.bold().monospacedDigit()).foregroundStyle(.white))
+        let text = context.resolve(Text(issue.id, format: .number).font(.caption.bold().monospacedDigit()).foregroundStyle(.white))
         let size = text.measure(in: CGSize(width: 100, height: 100))
         let height = size.height + 2, width = max(size.width + 8, height)
         // On the corner that is over the box, out of the way of the gaps.
@@ -67,17 +67,17 @@ struct MarksView: View {
             : CGRect(x: a.minX, y: a.maxY, width: a.width, height: b.minY - a.maxY)
     }
 
-    private func labelGaps(of finding: Finding, in window: CGRect, _ context: GraphicsContext) {
+    private func labelGaps(of finding: Finding, _ color: Color, in window: CGRect, _ context: GraphicsContext) {
         let inner = finding.inner.offsetBy(dx: window.minX, dy: window.minY)
         let outer = finding.outer.offsetBy(dx: window.minX, dy: window.minY)
         for side in Side.allCases {
             guard let gap = finding.gaps[side] else { continue }
-            label(gap.short, beside: side, inner, outer, finding.isCertain ? .red : .orange, context)
+            label(gap.short, beside: side, inner, outer, color, context)
         }
         if case .spacing(let gap, _) = finding.fault, let next = finding.next?.offsetBy(dx: window.minX, dy: window.minY) {
             let space = space(inner, next)
             // Under a gap in a row, beside one in a column.
-            label(gap.short, beside: next.minX >= inner.maxX ? .bottom : .right, space, space, .orange, context)
+            label(gap.short, beside: next.minX >= inner.maxX ? .bottom : .right, space, space, color, context)
         }
     }
 

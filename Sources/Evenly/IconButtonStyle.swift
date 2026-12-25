@@ -10,7 +10,7 @@ struct IconButtonStyle: ButtonStyle {
             .labelStyle(.iconOnly)
             .font(.caption.bold())
             .foregroundStyle(.secondary)
-            .frame(width: 24, height: 24)
+            .frame(width: Metrics.iconButtonSize, height: Metrics.iconButtonSize)
             .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.quinary), in: .circle)
             .contentShape(.circle)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)

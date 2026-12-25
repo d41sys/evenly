@@ -1,4 +1,5 @@
 import CoreGraphics
+import EvenlyCore
 import Observation
 
 /// What the list and the marks on the screen both show.
@@ -16,6 +17,8 @@ final class ScanModel {
     let appID: String
     var state = State.scanning
     var showsSuspects = false
+    var showsIgnored = false
+    private var store = IgnoreStore()
     var hovered: Issue.ID?
     /// Where each looked-at window is now. One that closed or changed size is not in it.
     var frames: [CGWindowID: CGRect] = [:]
@@ -38,6 +41,32 @@ final class ScanModel {
 
     var issues: [Issue] {
         guard let scan else { return [] }
-        return showsSuspects ? scan.certain + scan.suspected : scan.certain
+        return scan.certain + (showsSuspects ? scan.suspected : []) + (showsIgnored ? scan.ignored : [])
+    }
+
+    /// Those an agent should fix.
+    var faults: [Issue] { issues.filter { !$0.isIgnored } }
+
+    /// What is meant in this app.
+    var ignoring: [Ignored] { store.content.apps[appID] ?? [] }
+
+    /// Not before the words are read, as the same box would be ignored by its size alone.
+    var canIgnore: Bool { store.isReadable && scan?.hasWords == true }
+
+    /// Why nothing is ignored, when that is not by choice.
+    var ignoreProblem: String? {
+        store.isReadable ? nil : "Nothing is ignored, because Evenly cannot read ignored.json."
+    }
+
+    func ignoreOrRestore(_ issue: Issue) {
+        guard let scan else { return }
+        let isDone = store.change { file in
+            if issue.isIgnored { file.restore(issue.entries, of: appID) } else { file.ignore(issue.entries, of: appID) }
+        }
+        guard isDone else { return }
+        hovered = nil
+        let changed = scan.ignoring(ignoring)
+        if changed.ignored.isEmpty { showsIgnored = false }
+        state = .done(changed)
     }
 }

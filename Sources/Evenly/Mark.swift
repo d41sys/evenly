@@ -28,4 +28,6 @@ nonisolated struct Mark: Sendable {
     let text: String
     /// Whether the last scan of the app did not have it.
     var isNew = false
+    /// Whether it is on the list of what is meant.
+    var isIgnored = false
 }

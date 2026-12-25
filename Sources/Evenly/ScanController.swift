@@ -91,9 +91,11 @@ final class ScanController {
         // A screen with fewer pixels shows less, so it is compared with itself.
         let name = "\(name) at \(shots[0].scale)"
         let earlier = lastScans[name].flatMap { $0.pictures.contains { !$0.findings.isEmpty } ? $0 : nil }
-        var scan = await Scan(shots)
-        // What is new comes first, so the list waits for the comparison rather than change its order.
-        if earlier != nil { scan = await scan.withText(since: earlier) }
+        var scan = await Scan(shots, ignoring: model.ignoring)
+        // What is new comes first, and what is ignored is known by its words, so the list waits for them
+        // rather than change under the pointer.
+        let waits = earlier != nil || !model.ignoring.isEmpty
+        if waits { scan = await scan.withText(since: earlier) }
         guard !Task.isCancelled else { return }
         model.frames = Dictionary(uniqueKeysWithValues: shots.map { ($0.id, $0.frame) })
         model.state = .done(scan)
@@ -102,7 +104,7 @@ final class ScanController {
         overlay.orderFrontRegardless()
 
         async let following: Void = follow(process, shots, model)
-        if earlier == nil {
+        if !waits {
             let named = await scan.withText()
             guard !Task.isCancelled else { return }
             scan = named

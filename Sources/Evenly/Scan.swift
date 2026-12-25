@@ -6,6 +6,8 @@ nonisolated struct Scan: Sendable {
     let shots: [WindowShot]
     private(set) var certain: [Issue] = []
     private(set) var suspected: [Issue] = []
+    /// Those that are on the list of what is meant.
+    private(set) var ignored: [Issue] = []
     /// What became of the faults of an earlier scan; nil when there is none of this page.
     private(set) var comparison: Comparison?
     /// How many boxes were looked at.
@@ -15,9 +17,10 @@ nonisolated struct Scan: Sendable {
 
     /// What was measured in each shot.
     private var seen: [[Seen]]
+    private var ignoring: [Ignored]
 
     @concurrent
-    init(_ shots: [WindowShot]) async {
+    init(_ shots: [WindowShot], ignoring: [Ignored] = []) async {
         var seen: [[Seen]] = [], boxCount = 0
         for (index, shot) in shots.enumerated() {
             let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init)
@@ -29,6 +32,7 @@ nonisolated struct Scan: Sendable {
             })
         }
         self.shots = shots
+        self.ignoring = ignoring
         self.boxCount = boxCount
         self.seen = seen
         group()
@@ -37,14 +41,28 @@ nonisolated struct Scan: Sendable {
     var file: ScanFile {
         ScanFile(pictures: zip(shots, seen).map { shot, seen in
             ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, findings: seen.compactMap { item in
-                item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
+                item.reading.finding.map { entry($0, item) }
             })
         })
     }
 
+    /// The same scan with another list of what is meant.
+    func ignoring(_ list: [Ignored]) -> Scan {
+        var scan = self
+        scan.ignoring = list
+        scan.group()
+        return scan
+    }
+
+    private func entry(_ finding: Finding, _ item: Seen) -> ScanFile.Entry {
+        var entry = ScanFile.Entry(finding, text: item.text)
+        if ignoring.contains(where: { $0.fits(entry) }) { entry.isIgnored = true }
+        return entry
+    }
+
     func entry(at place: Comparison.Place) -> ScanFile.Entry? {
         let item = seen[place.window][place.box]
-        return item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
+        return item.reading.finding.map { entry($0, item) }
     }
 
     /// The same scan with the words of each box, which take longer to read than the boxes to find,
@@ -76,12 +94,17 @@ nonisolated struct Scan: Sendable {
             for (box, item) in seen[window].enumerated() {
                 guard let finding = item.reading.finding else { continue }
                 let isNew = comparison?.new.contains(Comparison.Place(window: window, box: box)) ?? false
-                marks.append(Mark(window: item.window, finding: finding, text: item.text, isNew: isNew))
+                marks.append(Mark(
+                    window: item.window, finding: finding, text: item.text, isNew: isNew,
+                    isIgnored: entry(finding, item).isIgnored == true))
             }
         }
+        let meant = marks.filter(\.isIgnored)
+        marks.removeAll(where: \.isIgnored)
         // What a fix broke comes first.
         marks = marks.filter(\.isNew) + marks.filter { !$0.isNew }
         certain = Issue.grouped(marks.filter(\.finding.isCertain))
         suspected = Issue.grouped(marks.filter { !$0.finding.isCertain }, from: certain.count + 1)
+        ignored = Issue.grouped(meant, from: certain.count + suspected.count + 1)
     }
 }

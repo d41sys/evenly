@@ -12,9 +12,9 @@ struct IssueList: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(model.issues) { issue in
-                    IssueRow(issue: issue, isNew: issue.isNew && model.changes != nil, isHovered: model.hovered == issue.id, hover: hover) {
-                        Report(model: model, scan: scan, issues: [issue]).copy()
-                    }
+                    IssueRow(issue: issue, isNew: issue.isNew && model.changes != nil, isHovered: model.hovered == issue.id, hover: hover,
+                        copy: { Report(model: model, scan: scan, issues: [issue]).copy() },
+                        ignoreOrRestore: model.canIgnore ? { ignoreOrRestore(issue) } : nil)
                     .onHover { isInside in
                         withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
                             if isInside {
@@ -31,5 +31,9 @@ struct IssueList: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(height: min(Double(model.issues.count), mostRows) * Metrics.rowHeight)
         .clipShape(.rect(cornerRadius: Metrics.innerRadius))
+    }
+
+    private func ignoreOrRestore(_ issue: Issue) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { model.ignoreOrRestore(issue) }
     }
 }

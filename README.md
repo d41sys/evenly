@@ -23,6 +23,12 @@ open build/Evenly.app
 
 The certificate is made on your Mac and is trusted for nothing. macOS ties the screen recording permission to it, so the permission outlives a rebuild.
 
+## Gaps that are meant
+
+Some gaps are uneven on purpose, or are not yours to change, such as those of a system control. Point at a row and press Ignore. The gap stays away as long as its box and its measurements are the same, and comes back when one changes by more than half a point. "Ignored" at the end of the list shows them again, each with Restore.
+
+The list is `~/Library/Application Support/Evenly/ignored.json`, by app. A project can keep a copy for `--ignore`.
+
 ## Permission
 
 Evenly asks for Screen Recording, to take a picture of the windows of the app in front. The pictures are measured on your Mac and are not sent anywhere. "Copy for Agent" saves the marked picture and the numbers in your temporary folder.
@@ -46,6 +52,7 @@ cd build/Evenly.app/Contents/MacOS
 | `--all` | Prints the suspects too |
 | `--json` | Prints everything that was found, with exact numbers, for a program to read. Its `version` goes up when an older reader would misunderstand it |
 | `--against` | Compares with an earlier `--json` file |
+| `--ignore` | Leaves out what is on a list of gaps that are meant, and counts them |
 
 To prove a fix, save a scan, make the fix, and compare:
 
