@@ -65,6 +65,7 @@ struct Report {
         guard scan.hasWords, let program = Bundle.main.executablePath, let data = try? scan.file.encoded(),
             (try? data.write(to: file)) != nil else { return nil }
         let words = [program, "check", "--app", model.appID, "--against", file.path(percentEncoded: false)]
+            + (model.ignoring.isEmpty ? [] : ["--ignore", IgnoreStore.file.path(percentEncoded: false)])
             + (issues.contains { !$0.finding.isCertain } ? ["--all"] : [])
         return words.map { "'" + $0.replacing("'", with: "'\\''") + "'" }.joined(separator: " ")
     }

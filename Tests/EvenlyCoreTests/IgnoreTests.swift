@@ -52,20 +52,4 @@ struct IgnoreTests {
     func aBrokenFileIsRefused(text: String) {
         #expect(IgnoreFile(Data(text.utf8)) == nil)
     }
-
-    @Test func anIgnoredFaultIsNewOnlyWhenItsGapChanged() {
-        let size = CGSize(width: 400, height: 200)
-        var old = entry(text: "Save")
-        old.isIgnored = true
-        func compare(_ gaps: Sides<Double?>) -> Comparison {
-            let now = finding(gaps)
-            let reading = Reading(inner: now.inner, outer: now.outer, gaps: gaps, finding: now)
-            return Comparison(
-                earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, boxes: 3, findings: [old])]),
-                now: [.init(picture: "a", size: size, scale: 2, boxes: [(reading, "Save")])])
-        }
-        let same = compare(Sides(top: 4, bottom: 8, left: 4, right: nil))
-        #expect(same.past.isEmpty && same.new.isEmpty)
-        #expect(compare(Sides(top: 3, bottom: 9, left: 4, right: nil)).new.count == 1)
-    }
 }

@@ -58,7 +58,8 @@ nonisolated struct Scan: Sendable {
 
     private func entry(_ finding: Finding, _ item: Seen) -> ScanFile.Entry {
         var entry = ScanFile.Entry(finding, text: item.text)
-        if ignoring.contains(where: { $0.fits(entry) }) { entry.isIgnored = true }
+        // Before the words are read, a box with words would pass for one without.
+        if hasWords, ignoring.contains(where: { $0.fits(entry) }) { entry.isIgnored = true }
         return entry
     }
 
