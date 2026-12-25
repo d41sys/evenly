@@ -99,7 +99,10 @@ struct SeededFaultsTests {
     @Test(arguments: cases)
     func theCleanPictureIsMeasuredAndHasNoMark(item: Case) throws {
         let readings = try read(item, item.clean)
-        #expect(!readings.contains { $0.finding?.isCertain == true })
+        #expect(!readings.contains { reading in
+            guard case .gap = reading.finding?.fault else { return false }
+            return true
+        })
         let box = item.shapes(item.clean)[1].rect
         withKnownIssue(Comment(rawValue: item.unmeasured ?? "")) {
             #expect(readings.contains { isSame($0.inner, box) }, "the box was not measured")
