@@ -124,6 +124,19 @@ struct CheckerTests {
         #expect(findings.first?.isCertain == true && findings.first?.gaps.left == left)
     }
 
+    @Test func aLineAtTheFootOfAFrameMayBelongToIt() throws {
+        // A picture with a line at its foot, 90 high with the line, and a badge of 34 in it.
+        let page = Shape(rect: CGRect(x: 40, y: 40, width: 290, height: 53), radius: 0, white: 0.82)
+        let picture = Shape(rect: CGRect(x: 40, y: 40, width: 290, height: 52), radius: 0, white: 0.9)
+        func badge(top: Double) -> Shape {
+            Shape(rect: CGRect(x: 160, y: 40 + top, width: 80, height: 34), radius: 6, white: 1)
+        }
+        // In the middle with the line, and in the middle without it.
+        #expect(try check([page, picture, badge(top: 9.5)]).isEmpty)
+        #expect(try check([page, picture, badge(top: 9)]).isEmpty)
+        #expect(try check([page, picture, badge(top: 6)]).contains { $0.isCertain })
+    }
+
     @Test func aGradientHasNoBoxes() throws {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(

@@ -3,6 +3,15 @@ import CoreGraphics
 /// The sides of a box, in the order they are read out.
 public enum Side: String, CaseIterable, Sendable, Codable {
     case top, bottom, left, right
+
+    var opposite: Side {
+        switch self {
+        case .top: .bottom
+        case .bottom: .top
+        case .left: .right
+        case .right: .left
+        }
+    }
 }
 
 /// One number for each side of a box.

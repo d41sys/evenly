@@ -57,6 +57,12 @@ public struct Checker {
             let gap = box.gap(to: frame, side) / map.scale
             if gap >= 1.5, gap <= Self.near, isClear(box, frame, side) { gaps[side] = gap }
         }
+        // A line along one side only is part of the frame to one designer and not to another.
+        for side in Side.allCases {
+            guard let gap = gaps[side], let other = gaps[side.opposite], other - gap > same,
+                let line = line(beyond: frame, side), abs(gap + line - other) <= same else { continue }
+            gaps[side] = gap + line
+        }
         let near = Side.allCases.compactMap { gaps[$0] }
         guard near.count >= 2, let least = near.min(), let most = near.max() else { return [] }
         let isEven = most - least <= same
@@ -74,6 +80,35 @@ public struct Checker {
             return [finding(.gap(even: even(gaps)), certain: isCertain)]
         }
         return cornerFault(box, frame, gaps).map { [finding($0, certain: false)] } ?? []
+    }
+
+    /// The width of a thin line that runs along the outside of one side, in points. Nil when there is
+    /// none, or when it is not the same all along.
+    private func line(beyond box: Box, _ side: Side) -> Double? {
+        let isRow = side == .top || side == .bottom
+        let from = isRow ? box.minX : box.minY, length = isRow ? box.width : box.height
+        let start = switch side {
+        case .top: Int(box.minY.rounded()) - 1
+        case .bottom: Int(box.maxY.rounded())
+        case .left: Int(box.minX.rounded()) - 1
+        case .right: Int(box.maxX.rounded())
+        }
+        let outward = side == .top || side == .left ? -1 : 1, widest = Int((1.5 * map.scale).rounded())
+        /// The colour some pixels out from the side; from -1 on it is inside the box.
+        func colour(_ along: Int, _ out: Int) -> UInt32? {
+            let across = start + out * outward
+            let (x, y) = isRow ? (along, across) : (across, along)
+            return x >= 0 && y >= 0 && x < map.width && y < map.height ? map[x, y] : nil
+        }
+        var line: (colour: UInt32, width: Int)?
+        for ray in 0..<9 {
+            let along = Int(from + length * (0.1 + 0.8 * Double(ray) / 8))
+            guard let first = colour(along, 0), let inside = colour(along, -2), distance(first, inside) >= 3,
+                let width = (1...widest).first(where: { colour(along, $0).map { distance($0, first) >= 3 } ?? false }),
+                line == nil || line!.width == width && distance(line!.colour, first) <= 3 else { return nil }
+            line = (first, width)
+        }
+        return line.map { Double($0.width) / map.scale }
     }
 
     /// Whether this is the background of selected text: a square box with letters right at its left or
