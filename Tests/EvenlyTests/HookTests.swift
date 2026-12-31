@@ -92,6 +92,13 @@ struct HookTests {
         #expect(try Project(at: root)?.interface().newest == nil)
     }
 
+    /// macOS sometimes never answers.
+    @Test func whatNeverEndsIsLeft() async throws {
+        #expect(try await Again.within(.milliseconds(50)) { try await Task.sleep(for: .seconds(60)); return 1 } == nil)
+        #expect(try await Again.within(.seconds(60)) { 1 } == 1)
+        await #expect(throws: Failure.self) { try await Again.within(.seconds(60)) { throw Failure("no") } as Int? }
+    }
+
     @Test func aBrokenProjectSaysSo() throws {
         let root = URL.temporaryDirectory.appending(path: "EvenlyTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

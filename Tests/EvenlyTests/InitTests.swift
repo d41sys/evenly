@@ -58,6 +58,13 @@ struct InitTests {
             #expect(once[0]!.contains(#"say \"done\" \u2713"#) && once[0]!.contains("1.50") && once[0]!.contains(#"It'\\''s here"#))
             #expect(once[2]!.hasPrefix("# Rules\n\nBe kind.\n\n<!-- evenly"))
             #expect(try Project(at: root.appending(path: ".claude"))?.config.app == "My \"App\"")
+            // The hook is told the folder by another name when there is a link on the way.
+            let link = root.appending(path: "link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root)
+            #expect(HookState.file(of: link) == HookState.file(of: root))
+            #expect(try Project(at: link).map { HookState(of: $0.root).done == $0.interface().sum } == true)
+            try FileManager.default.removeItem(at: link)
+
             try command.add("My \"App\"")
             #expect([".claude/settings.json", ".evenly/config.json", "AGENTS.md"].map { text($0, root) } == once)
 

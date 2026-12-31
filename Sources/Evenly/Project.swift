@@ -21,15 +21,22 @@ struct Project {
 
     /// The nearest project at or above a folder; nil when there is none.
     init?(at folder: URL) throws {
-        var root = folder.standardizedFileURL
+        var root = Self.real(folder)
         while !FileManager.default.fileExists(atPath: Self.configFile(in: root).path(percentEncoded: false)) {
             guard root.pathComponents.count > 1 else { return nil }
-            root = root.deletingLastPathComponent().standardizedFileURL
+            root = root.deletingLastPathComponent()
         }
         self.root = root
         guard let data = try? Data(contentsOf: Self.configFile(in: root)), let config = try? JSONDecoder().decode(Config.self, from: data)
         else { throw Failure("Evenly cannot read \(Self.configFile(in: root).path(percentEncoded: false))") }
         self.config = config
+    }
+
+    /// The folder without links on the way, so that one project has one name.
+    static func real(_ folder: URL) -> URL {
+        guard let path = realpath(folder.path(percentEncoded: false), nil) else { return folder.standardizedFileURL }
+        defer { free(path) }
+        return URL(filePath: String(cString: path), directoryHint: .isDirectory)
     }
 
     /// Nil when nothing was accepted yet.
@@ -115,7 +122,7 @@ struct HookState: Codable {
     var blocks: [String: Int] = [:]
 
     static func file(of root: URL) -> URL {
-        let name = SHA256.hash(data: Data(root.path(percentEncoded: false).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let name = SHA256.hash(data: Data(Project.real(root).path(percentEncoded: false).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         return IgnoreStore.file.deletingLastPathComponent().appending(path: "hook/\(name).json")
     }
 

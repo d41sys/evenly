@@ -1,5 +1,6 @@
 import AppKit
 import EvenlyCore
+import ScreenCaptureKit
 
 /// Why a command cannot go on, in words for whoever runs it.
 struct Failure: Error {
@@ -57,10 +58,16 @@ struct RunningApp {
     /// A window may close while its picture is taken.
     private func scanOnce(_ ignoring: [Ignored]) async -> Result<Scan, any Error> {
         do {
-            let shots = try await WindowCapture.shots(of: app.processIdentifier)
+            let process = app.processIdentifier
+            guard let shots = try await Again.within(.seconds(10), { try await WindowCapture.shots(of: process) }) else {
+                await Again.start()
+                throw Failure("macOS gave no picture of its window. Run this again")
+            }
             guard !shots.isEmpty else { throw Failure("\(name) has no window on the screen") }
             return .success(await Scan(shots, ignoring: ignoring))
         } catch {
+            // The permission is on, as that was looked at first.
+            if (error as? SCStreamError)?.code == .userDeclined { await Again.start() }
             return .failure(error)
         }
     }

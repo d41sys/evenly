@@ -13,11 +13,13 @@ struct ReasonField: View {
             .labelsHidden()
             .font(.callout)
             .foregroundStyle(.secondary)
+            .truncationMode(.tail)
             .focused($isFocused)
             .onSubmit { isFocused = false }
             .onChange(of: isFocused) { if !isFocused { reason = text } }
             .onChange(of: reason, initial: true) { text = reason }
             // The panel may close with the field in use.
             .onDisappear { reason = text }
+            .help(text)
     }
 }

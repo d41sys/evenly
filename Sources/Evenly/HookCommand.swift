@@ -9,7 +9,7 @@ struct HookCommand {
     static let most = 4
     private static let mostKinds = 12
 
-    struct Input: Decodable {
+    struct Input: Codable {
         var cwd: String?
         var session_id: String?
         /// True when the agent is at work only because a hook kept it from stopping.
@@ -32,8 +32,10 @@ struct HookCommand {
     }
 
     func run() async -> Int32 {
-        let data = isatty(0) == 0 ? (try? FileHandle.standardInput.readToEnd()) ?? Data() : Data()
+        let data = Again.input ?? (isatty(0) == 0 ? try? FileHandle.standardInput.readToEnd() : nil) ?? Data()
         let input = (try? JSONDecoder().decode(Input.self, from: data)) ?? Input()
+        // Only what is needed, as the last words of the agent are in it too.
+        Again.input = try? JSONEncoder().encode(input)
         if let reply = await reply(to: input), let json = try? JSONEncoder().encode(reply) {
             FileHandle.standardOutput.write(json + Data("\n".utf8))
         }
