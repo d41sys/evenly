@@ -16,9 +16,11 @@ nonisolated struct Issue: Identifiable, Sendable {
     /// Of its number and its marks: red when it is sure, grey when it is ignored.
     var color: Color { isIgnored ? .gray : finding.isCertain ? .red : .orange }
 
+    /// The words in or beside its first box that has some.
+    var text: String? { marks.lazy.map(\.text).first { !$0.isEmpty } }
+
     var title: String {
-        let text = marks.lazy.map(\.text).first { !$0.isEmpty }
-        return text.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        text.map { $0.prefix(1).uppercased() + $0.dropFirst() }
             ?? "Box \(finding.inner.width.short)×\(finding.inner.height.short)"
     }
 

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EvenlyCore
 import ScreenCaptureKit
 
 enum WindowCapture {
@@ -20,7 +21,7 @@ enum WindowCapture {
             settings.captureResolution = .best
             settings.colorSpaceName = CGColorSpace.sRGB
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
-            shots.append(WindowShot(id: entry.id, title: window.title ?? "", frame: entry.frame, image: image, scale: scale))
+            shots.append(WindowShot(id: entry.id, title: (window.title ?? "").asLabel, frame: entry.frame, image: image, scale: scale))
         }
         return shots
     }

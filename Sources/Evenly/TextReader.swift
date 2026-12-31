@@ -1,4 +1,5 @@
 import CoreGraphics
+import EvenlyCore
 import Foundation
 import Vision
 
@@ -53,15 +54,14 @@ nonisolated struct TextReader {
 
     /// The words in a box; empty when there are none.
     func text(in box: CGRect) -> String {
-        let text = lines.filter { box.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-            .map(\.text).joined(separator: " ")
-        return text.count > 60 ? text.prefix(60) + "…" : text
+        lines.filter { box.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            .map(\.text).joined(separator: " ").asLabel
     }
 
     /// The first words after a box in its frame, for a swatch or an icon with none of its own.
     func text(beside box: CGRect, in frame: CGRect) -> String {
         lines.filter { frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-            .min { distance(box, $0.frame) < distance(box, $1.frame) }?.text ?? ""
+            .min { distance(box, $0.frame) < distance(box, $1.frame) }?.text.asLabel ?? ""
     }
 
     private func distance(_ box: CGRect, _ line: CGRect) -> Double {
