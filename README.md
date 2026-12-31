@@ -34,10 +34,10 @@ After you turn the permission on in System Settings, reopen Evenly.
 The same check runs on saved pictures:
 
 ```sh
-build/Evenly.app/Contents/MacOS/Evenly check [--scale 2] [--all] picture.png …
+build/Evenly.app/Contents/MacOS/Evenly check [--scale 2] [--all] [--json] picture.png …
 ```
 
-`--scale` is the number of pixels for each point, 2 unless you say otherwise. `--all` prints the suspects too.
+`--scale` is the number of pixels for each point, 2 unless you say otherwise. `--all` prints the suspects too. `--json` prints exact numbers for a program to read; its `version` goes up when the form changes.
 
 | Exit code | Meaning |
 |---|---|
@@ -50,6 +50,8 @@ build/Evenly.app/Contents/MacOS/Evenly check [--scale 2] [--all] picture.png …
 ```sh
 sh scripts/test.sh
 ```
+
+`Tests/EvenlyCoreTests/Pictures/answers.json` holds the right answer for each red mark in a set of real pictures: `fault`, `meant` or `falseAlarm`. A change of the detector that loses a fault or adds a mark fails and names it. To add a picture, put it in that folder with its answers. The pictures in `Weft` are pages of the [Weft](https://github.com/d41sys/weft) gallery.
 
 ## License
 

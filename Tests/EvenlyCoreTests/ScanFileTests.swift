@@ -1,0 +1,25 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import EvenlyCore
+
+struct ScanFileTests {
+    @Test func aFileReadBackIsTheSame() throws {
+        let gap = Finding(
+            fault: .gap(even: 6), isCertain: true, inner: CGRect(x: 4, y: 4.25, width: 70, height: 24),
+            outer: CGRect(x: 0, y: 0, width: 240, height: 36), gaps: Sides(top: 4.25, bottom: 7.75, left: 4, right: nil))
+        let corner = Finding(
+            fault: .corner(inner: 4, outer: 12, wanted: 8), isCertain: false, inner: gap.inner, outer: gap.outer,
+            gaps: Sides(top: 4, bottom: 4, left: 4, right: nil))
+        let data = try ScanFile(pictures: [.init(picture: "a.png", findings: [gap, corner])]).encoded()
+        let read = try JSONDecoder().decode(ScanFile.self, from: data)
+
+        #expect(read.version == ScanFile.version && read.pictures.map(\.picture) == ["a.png"])
+        let entries = read.pictures[0].findings
+        #expect(entries.map(\.isCertain) == [true, false])
+        #expect(entries[0].inner.rect == gap.inner && entries[0].outer.rect == gap.outer)
+        #expect(entries[0].gaps == ["top": 4.25, "bottom": 7.75, "left": 4] && entries[0].evenGap == 6)
+        #expect(entries[1].evenGap == nil && entries[1].corner?.wanted == 8)
+    }
+}
