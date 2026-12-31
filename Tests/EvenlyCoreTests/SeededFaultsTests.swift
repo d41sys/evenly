@@ -74,6 +74,7 @@ struct SeededFaultsTests {
         Case(name: "12, three more on the left", clean: [12, 12, 12], fault: [12, 12, 15], isSure: false),
         Case(name: "11 above and 13 below", clean: [11, 11, 11], fault: [11, 13, 11], isSure: false),
         Case(name: "the bar at the top of a card", clean: [9, 9, 9], fault: [9, 9, 13], frame: card, over: cardBody(42)),
+        Case(name: "the bar at the top of a card, one more on the left", clean: [9, 9, 9], fault: [9, 9, 10], frame: card, isSure: false, over: cardBody(42)),
         Case(name: "a line that is not at the end of the bar", clean: [9, 9, 9], fault: [9, 11, 9], frame: card, isSure: false, over: cardBody(44)),
         // Two and more points.
         Case(name: "4 above and 8 below", clean: [6, 6, 6], fault: [4, 8, 6]),

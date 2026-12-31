@@ -84,10 +84,11 @@ public struct Checker {
             let fillsHeight = gaps.top != nil && gaps.bottom != nil
             // In the middle of the height the box shows the gap that was meant, so more or less at a
             // side is a fault in a wider nest too, and in the bar at the top or the end of a card.
-            let isCentred = fillsHeight && abs(gaps.top! - gaps.bottom!) <= same
-            let isTight = most <= Self.tightest && most <= 3 * least && (least <= Self.tight || isCentred && most - least >= 2)
+            // One point there may be the line of the card.
+            let isOffAtSide = fillsHeight && abs(gaps.top! - gaps.bottom!) <= same && most - least >= 2
+            let isTight = most <= Self.tightest && most <= 3 * least && (least <= Self.tight || isOffAtSide)
             let isControl = box.height / map.scale <= Self.tallest
-            let isCut = frame.isCutAcross || frame.isCutDown && !isCentred
+            let isCut = frame.isCutAcross || frame.isCutDown && !isOffAtSide
             let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box, in: frame, gaps) && !isCut
             return reading(.gap(even: even(gaps)), certain: isCertain)
         }
