@@ -26,7 +26,7 @@ struct ComparisonTests {
     ) -> Comparison {
         let entries = before.compactMap { item in item.reading.finding.map { ScanFile.Entry($0, text: item.text) } }
         return Comparison(
-            earlier: ScanFile(pictures: [.init(picture: names.0, size: size, scale: 2, findings: entries)]),
+            earlier: ScanFile(pictures: [.init(picture: names.0, size: size, scale: 2, boxes: 3, findings: entries)]),
             now: [.init(picture: names.1, size: size, scale: scale, boxes: now)])
     }
 
@@ -111,7 +111,7 @@ struct ComparisonTests {
         #expect(compare([box(uneven)], [box(even)], names: ("Draft", "Draft, edited")).past.map(\.fate) == [.fixed])
         let entry = ScanFile.Entry(box(uneven).reading.finding!)
         let result = Comparison(
-            earlier: ScanFile(pictures: [.init(picture: "before/a.png", size: size, scale: 2, findings: [entry])]),
+            earlier: ScanFile(pictures: [.init(picture: "before/a.png", size: size, scale: 2, boxes: 3, findings: [entry])]),
             now: [.init(picture: "after/b.png", size: size, scale: 2, boxes: [box(uneven)]), .init(picture: "after/a.png", size: size, scale: 2, boxes: [box(even)])])
         #expect(result.past.map(\.now) == [.init(window: 1, box: 0)])
     }
@@ -121,7 +121,7 @@ struct ComparisonTests {
     ) -> Comparison {
         Comparison(
             earlier: ScanFile(pictures: before.map { boxes in
-                .init(picture: "Untitled", size: size, scale: 2, findings: boxes.compactMap { item in
+                .init(picture: "Untitled", size: size, scale: 2, boxes: 3, findings: boxes.compactMap { item in
                     item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
                 })
             }),
@@ -142,7 +142,7 @@ struct ComparisonTests {
         var entry = ScanFile.Entry(box(uneven).reading.finding!)
         entry.gaps = ["Top": 4]
         let result = Comparison(
-            earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, findings: [entry])]),
+            earlier: ScanFile(pictures: [.init(picture: "a", size: size, scale: 2, boxes: 3, findings: [entry])]),
             now: [.init(picture: "a", size: size, scale: 2, boxes: [box(even)])])
         #expect(result.past.map(\.fate) == [.notSeen])
     }

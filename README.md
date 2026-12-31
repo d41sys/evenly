@@ -41,16 +41,16 @@ The same check runs on saved pictures and on an app that is open:
 
 ```sh
 cd build/Evenly.app/Contents/MacOS
-./Evenly check picture.png …
+./Evenly check --scale 2 picture.png …
 ./Evenly check --app Safari
 ```
 
 | Option | What it does |
 |---|---|
 | `--app` | Measures the front window of an app, by its name, bundle identifier or process id |
-| `--scale` | The pixels for each point in a saved picture, 2 unless you say otherwise |
+| `--scale` | The pixels for each point in a saved picture: 2 for Retina. A screenshot made by macOS says it itself |
 | `--all` | Prints the suspects too |
-| `--json` | Prints everything that was found, with exact numbers, for a program to read. Its `version` goes up when an older reader would misunderstand it |
+| `--json` | Prints everything that was found, with exact numbers, for a program to read. `boxes` is how many boxes were measured. Its `version` goes up when an older reader would misunderstand it |
 | `--against` | Compares with an earlier `--json` file |
 | `--ignore` | Leaves out what is on a list of gaps that are meant, and counts them |
 

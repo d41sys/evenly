@@ -12,12 +12,15 @@ public struct ScanFile: Codable, Sendable {
         public var width: Double, height: Double
         /// Pixels per point.
         public var scale: Double
+        /// How many boxes were measured. With none, no finding does not mean that the gaps are even.
+        public var boxes: Int
         public var findings: [Entry]
 
-        public init(picture: String, size: CGSize, scale: Double, findings: [Entry]) {
+        public init(picture: String, size: CGSize, scale: Double, boxes: Int, findings: [Entry]) {
             self.picture = picture
             (width, height) = (size.width, size.height)
             self.scale = scale
+            self.boxes = boxes
             self.findings = findings
         }
     }

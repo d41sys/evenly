@@ -35,9 +35,6 @@ public struct Checker {
         Bitmap(image, scale: scale).map { Checker($0).findings() } ?? []
     }
 
-    /// How many boxes were seen, so that "nothing wrong" can be told from "nothing seen".
-    public var boxCount: Int { boxes.count }
-
     public func findings() -> [Finding] { readings().compactMap(\.finding) }
 
     /// Every box that is near its frame, also those that sit evenly in it.

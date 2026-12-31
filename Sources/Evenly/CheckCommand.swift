@@ -5,8 +5,8 @@ import EvenlyCore
 /// fault, so a script can stop on it, and with 2 when something could not be measured.
 struct CheckCommand {
     private static let usage = """
-        Usage: Evenly check [--scale 2] [--all] [--json] [--against earlier.json] [--ignore ignored.json]
-                            picture.png …
+        Usage: Evenly check [--scale <pixels per point>] [--all] [--json] [--against earlier.json]
+                            [--ignore ignored.json] picture.png …
                Evenly check --app <name or process id> [--all] [--json] [--against earlier.json]
                             [--ignore ignored.json]
         """
@@ -17,41 +17,62 @@ struct CheckCommand {
         init(_ reason: String) { self.reason = reason }
     }
 
-    private var scale = 2.0
+    /// Nil when the pictures say it themselves.
+    private var scale: Double?
     private var showsSuspects = false
     private var isJSON = false
+    private var asksForHelp = false
     private var app: String?
     private var earlier: String?
     private var ignored: String?
     private var paths: [String] = []
-    private var isWrong = false
+    private var mistake: String?
 
     init(_ arguments: some Sequence<String>) {
-        var rest = arguments.makeIterator()
-        while let argument = rest.next() {
-            switch argument {
-            case "--scale": scale = rest.next().flatMap(Double.init) ?? 0
+        do {
+            try read(Array(arguments))
+        } catch {
+            mistake = (error as? Failure)?.reason
+        }
+    }
+
+    private mutating func read(_ arguments: [String]) throws {
+        var rest = arguments[...]
+        while let argument = rest.popFirst() {
+            // After it every word is a picture, also one that starts with a dash.
+            if argument == "--" { paths += rest; break }
+            guard argument.hasPrefix("-"), argument != "-" else { paths.append(argument); continue }
+            let parts = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            func value() throws -> String {
+                let value = parts.count == 2 ? parts[1] : rest.popFirst() ?? ""
+                guard !value.isEmpty, parts.count == 2 || !value.hasPrefix("--") else { throw Failure("\(parts[0]) needs a value") }
+                return value
+            }
+            switch parts[0] {
+            case "--scale":
+                // No screen has more than a few pixels for each point.
+                guard let number = Double(try value()), (0.5...8).contains(number) else { throw Failure("--scale is a number from 0.5 to 8") }
+                scale = number
+            case "--app": app = try value()
+            case "--against": earlier = try value()
+            case "--ignore": ignored = try value()
+            case _ where parts.count == 2: throw Failure("\(argument) is no option of this command")
             case "--all": showsSuspects = true
             case "--json": isJSON = true
-            case "--app":
-                app = rest.next()
-                if app == nil { isWrong = true }
-            case "--against":
-                earlier = rest.next()
-                if earlier == nil { isWrong = true }
-            case "--ignore":
-                ignored = rest.next()
-                if ignored == nil { isWrong = true }
-            default: paths.append(argument)
+            case "--help", "-h": asksForHelp = true
+            default: throw Failure("\(argument) is no option of this command")
             }
         }
-        // Either an app or pictures. No screen has more than a few pixels for each point.
-        if (app == nil) == paths.isEmpty || !(0.5...8).contains(scale) { isWrong = true }
+        guard !asksForHelp else { return }
+        if app == nil, paths.isEmpty { throw Failure("Name a picture, or an app with --app") }
+        if app != nil, !paths.isEmpty { throw Failure("Measure either an app or pictures") }
+        if app != nil, scale != nil { throw Failure("--scale is for pictures. The scale of an app is known") }
     }
 
     func run() async -> Int32 {
-        guard !isWrong else {
-            complain(Self.usage)
+        if asksForHelp { print(Self.usage); return 0 }
+        if let mistake {
+            complain("\(mistake)\n\n\(Self.usage)")
             return 2
         }
         var status: Int32 = 0
@@ -81,6 +102,11 @@ struct CheckCommand {
                 status = 2
                 continue
             }
+            guard let scale = scale ?? Self.scale(of: source) else {
+                complain("\(path) does not say how many pixels a point has. Add --scale 2, or --scale 1 for a screen that is not Retina")
+                status = 2
+                continue
+            }
             // Next to each other, as a window hides what is under it.
             let size = CGSize(width: Double(image.width) / scale, height: Double(image.height) / scale)
             let left = shots.last.map { $0.frame.maxX } ?? 0
@@ -88,6 +114,8 @@ struct CheckCommand {
                 id: CGWindowID(index), title: path, frame: CGRect(origin: CGPoint(x: left, y: 0), size: size),
                 image: image, scale: scale))
         }
+
+        guard !shots.isEmpty else { return 2 }
 
         let isPlain = !isJSON && before == nil && app == nil && ignoring.isEmpty
         var scan = await Scan(shots, ignoring: ignoring)
@@ -108,10 +136,23 @@ struct CheckCommand {
             guard let data = try? scan.file.encoded() else { return 2 }
             FileHandle.standardOutput.write(data + Data("\n".utf8))
         }
+        for (shot, count) in zip(scan.shots, scan.boxCounts) where count == 0 {
+            complain("\(shot.title.isEmpty ? "The window" : shot.title): no box near the edge of another was found, so nothing was measured")
+        }
+        if scan.boxCount > 0 { complain("Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes")") }
         let meant = scan.ignored.reduce(0) { $0 + $1.marks.count }
         if meant > 0 { complain("\(meant) ignored") }
         let isRight = if let comparison = scan.comparison { show(comparison, scan) } else { show(scan) }
         return isRight ? status : max(status, 1)
+    }
+
+    /// A screenshot says 144 dots per inch when two pixels make a point. Many other programs say
+    /// nothing, and a wrong guess makes every fault look half as big, or hides it.
+    private static func scale(of source: CGImageSource) -> Double? {
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard let dots = properties?[kCGImagePropertyDPIWidth] as? Double else { return nil }
+        let scale = (dots / 72 * 100).rounded() / 100
+        return (0.5...8).contains(scale) ? scale : nil
     }
 
     /// Prints what is wrong. True when nothing is.
