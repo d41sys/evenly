@@ -84,10 +84,7 @@
     {"answer": "fault", "box": [34, 33, 24, 24], "gaps": {"top": 9, "bottom": 9, "left": 10}}
   ]},
   {"picture": "Weft/photo-viewer-dark.png", "scale": 2, "marks": []},
-  {"picture": "Weft/photo-viewer-light.png", "scale": 2, "marks": [
-    {"answer": "falseAlarm", "box": [645.5, 33, 34, 34], "gaps": {"top": 9, "bottom": 8}, "why": "Centred in the picture; the line at its foot is taken for its edge."},
-    {"answer": "falseAlarm", "box": [91, 33.5, 34, 34], "gaps": {"top": 9, "bottom": 8}, "why": "Centred in the picture; the line at its foot is taken for its edge."}
-  ]},
+  {"picture": "Weft/photo-viewer-light.png", "scale": 2, "marks": []},
   {"picture": "Weft/search-bar-dark.png", "scale": 2, "marks": []},
   {"picture": "Weft/search-bar-light.png", "scale": 2, "marks": []},
   {"picture": "Weft/select-dark.png", "scale": 2, "marks": []},
@@ -141,5 +138,11 @@
   ]},
   {"picture": "tree-select-before-light.png", "scale": 1, "marks": [
     {"answer": "fault", "box": [20, 83, 78, 24], "gaps": {"top": 4, "bottom": 8, "left": 4}}
+  ]},
+  {"picture": "selected-text-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [36, 196, 49.5, 20], "gaps": {"top": 8, "bottom": 8, "left": 12}}
+  ]},
+  {"picture": "selected-text-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [36, 196, 49.5, 20], "gaps": {"top": 8, "bottom": 8, "left": 12}}
   ]}
 ]
