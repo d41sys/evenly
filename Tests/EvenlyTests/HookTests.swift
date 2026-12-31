@@ -63,6 +63,10 @@ struct HookTests {
         #expect(after.newest?.path == "Sources/Old/B.swift")
         #expect(try #require(after.newest).date > date(1))
         #expect(after.sum != before.sum)
+        // Something else in the folder changes later.
+        try FileManager.default.setAttributes([.modificationDate: Date.distantFuture], ofItemAtPath: root.appending(path: "Sources").path(percentEncoded: false))
+        #expect(project.interface(before: before.files, gone: after.gone).newest?.date == after.newest?.date)
+        #expect(project.interface(before: after.files, gone: after.gone).gone.isEmpty)
     }
 
     @Test func aChangeOfTheInterfaceIsSeenAndOneOfATestIsNot() throws {

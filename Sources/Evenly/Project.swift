@@ -52,10 +52,12 @@ struct Project {
 
     /// The files that draw the interface as they are now: which was changed last, and a sum that is
     /// another one after any change.
-    /// Of the files that were there before and are gone, the folder tells when.
-    func interface(before: [String] = []) -> (newest: (path: String, date: Date)?, sum: String, files: [String]) {
+    /// Of the files that were there before and are gone, the folder tells when, the first time. Later it
+    /// may have changed for another reason.
+    func interface(before: [String] = [], gone known: [String: Date] = [:])
+        -> (newest: (path: String, date: Date)?, sum: String, files: [String], gone: [String: Date]) {
         let patterns = config.files ?? Self.usual
-        var hash = SHA256(), newest: (path: String, date: Date)?, files: [String] = []
+        var hash = SHA256(), newest: (path: String, date: Date)?, files: [String] = [], gone: [String: Date] = [:]
         func date(of path: String) -> Date? {
             (try? FileManager.default.attributesOfItem(atPath: root.appending(path: path).path(percentEncoded: false)))?[.modificationDate] as? Date
         }
@@ -70,9 +72,11 @@ struct Project {
         for path in Set(before).subtracting(files) {
             var folder = (path as NSString).deletingLastPathComponent
             while !folder.isEmpty, date(of: folder) == nil { folder = (folder as NSString).deletingLastPathComponent }
-            if let date = date(of: folder), date > newest?.date ?? .distantPast { newest = (path, date) }
+            guard let date = known[path] ?? date(of: folder) else { continue }
+            gone[path] = date
+            if date > newest?.date ?? .distantPast { newest = (path, date) }
         }
-        return (newest, hash.finalize().map { String(format: "%02x", $0) }.joined(), files)
+        return (newest, hash.finalize().map { String(format: "%02x", $0) }.joined(), files, gone)
     }
 
     /// No build puts these into the app, so a change of one asks for none.
@@ -116,6 +120,8 @@ struct HookState: Codable {
     var done: String?
     /// The files it had then.
     var files: [String]?
+    /// When those of them went that are gone.
+    var gone: [String: Date]?
     /// The session and the sum when the person was last told that it could not be measured.
     var told: String?
     /// How many times in a row the agent of each session was kept from stopping.

@@ -51,11 +51,14 @@ struct HookCommand {
             return Reply(systemMessage: "\(Failure.reason(of: error)).")
         }
         let state = HookState(of: project.root)
-        let interface = project.interface(before: state.files ?? [])
+        let interface = project.interface(before: state.files ?? [], gone: state.gone ?? [:])
         guard interface.sum != state.done else { return nil }
-        let outcome = await outcome(project, interface.newest)
+        // Once it was said that the app is closed, the agent does not wait for it again.
+        let wasTold = state.told == HookState.key(input, interface.sum)
+        let outcome = await outcome(project, interface.newest, wait: wasTold ? .zero : .seconds(5))
         // It may have taken long, and another agent may have stopped in between.
         var now = HookState(of: project.root)
+        now.gone = interface.gone
         let reply = now.reply(to: outcome, input, interface.sum, interface.files, app: project.config.app)
         do { try now.save(for: project.root) } catch {
             // Without a count the agent could be kept at work for ever.
@@ -64,10 +67,10 @@ struct HookCommand {
         return reply
     }
 
-    private func outcome(_ project: Project, _ newest: (path: String, date: Date)?) async -> Outcome {
+    private func outcome(_ project: Project, _ newest: (path: String, date: Date)?, wait: Duration) async -> Outcome {
         do {
             let accepted = try project.accepted()
-            let app = try RunningApp(named: project.config.app)
+            let app = try await RunningApp.opening(project.config.app, within: wait)
             if project.config.build != false, let newest {
                 guard let program = app.program else { return .unmeasured("macOS does not say when it was built.") }
                 if let old = Self.old(app.name, program, newest) { return .block(old, left: "\(old) So nothing was checked.") }
@@ -131,6 +134,9 @@ struct HookCommand {
 }
 
 extension HookState {
+    /// What was told once: to which agent, and of which code.
+    static func key(_ input: HookCommand.Input, _ sum: String) -> String { "\(input.session_id ?? "") \(sum)" }
+
     /// What to say to what was found, and what to know the next time.
     mutating func reply(to outcome: HookCommand.Outcome, _ input: HookCommand.Input, _ sum: String, _ files: [String], app: String) -> HookCommand.Reply? {
         let session = input.session_id ?? ""
@@ -141,8 +147,9 @@ extension HookState {
             (done, self.files) = (sum, files)
             return HookCommand.Reply(systemMessage: message)
         case .unmeasured(let reason):
-            defer { told = "\(session) \(sum)" }
-            return told == "\(session) \(sum)" ? nil : HookCommand.Reply(systemMessage: "Evenly did not check the gaps of \(app). \(reason)")
+            let key = Self.key(input, sum)
+            defer { told = key }
+            return told == key ? nil : HookCommand.Reply(systemMessage: "Evenly did not check the gaps of \(app). \(reason)")
         case .block(_, let left) where tries >= HookCommand.most:
             (done, self.files) = (sum, files)
             return HookCommand.Reply(systemMessage: "Evenly let the agent stop after \(HookCommand.most) tries. \(left)")

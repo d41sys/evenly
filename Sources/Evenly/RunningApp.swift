@@ -37,6 +37,17 @@ struct RunningApp {
         self.app = app
     }
 
+    /// Finds it, also when it was only just opened: a program that was just built takes some seconds.
+    static func opening(_ name: String, within limit: Duration) async throws -> RunningApp {
+        let end = ContinuousClock.now + limit
+        while true {
+            do { return try RunningApp(named: name) } catch {
+                guard ContinuousClock.now < end else { throw error }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+
     /// The windows as they are once two scans in a row measure the same, as an app that was just opened
     /// may still move its boxes, or have no window yet. False when they went on for three seconds.
     func scan(ignoring: [Ignored]) async throws -> (Scan, isStill: Bool) {
@@ -67,7 +78,10 @@ struct RunningApp {
             return .success(await Scan(shots, ignoring: ignoring))
         } catch {
             // The permission is on, as that was looked at first.
-            if (error as? SCStreamError)?.code == .userDeclined { await Again.start() }
+            if (error as? SCStreamError)?.code == .userDeclined {
+                await Again.start()
+                return .failure(Failure("macOS refused a picture of its window, though it is allowed. Run this again"))
+            }
             return .failure(error)
         }
     }

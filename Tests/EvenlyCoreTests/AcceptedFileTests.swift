@@ -77,6 +77,26 @@ struct AcceptedFileTests {
         #expect(file.new(in: window(sidebar + first)) == [] && file.new(in: window(sidebar + other)) == [])
     }
 
+    /// A row is measured only while its gaps agree, and a change in it is no other page.
+    @Test func aChangeInARowIsTheSamePage() {
+        let names = ["Cut", "Copy", "Paste", "Find", "Undo"]
+        func bar(_ names: [String], _ gaps: [Int], fault: Int? = nil) -> Comparison.Window {
+            let rows = names.enumerated().map { index, name in Row(text: name, top: index == fault ? 4 : 6, bottom: index == fault ? 8 : 6) }
+            let page = window(rows)
+            return Comparison.Window(picture: page.picture, size: page.size, scale: page.scale, boxes: page.boxes + gaps.map { index in
+                let (a, b) = (page.boxes[index].reading, page.boxes[index + 1].reading)
+                let none = Sides<Double?>(top: nil, bottom: nil, left: nil, right: nil)
+                return (Reading(inner: a.inner, outer: a.outer, gaps: none, next: b.inner, finding: nil), "\(names[index]), \(names[index + 1])")
+            })
+        }
+        var file = AcceptedFile()
+        accept(bar(names, [0, 1, 2, 3]), into: &file)
+        // One gap differs, so the others are not measured either.
+        #expect(file.new(in: bar(names, [1], fault: 2)) == [2])
+        #expect(file.new(in: bar(["Cut", "Copy", "Insert", "Find", "Undo"], [0, 1, 2, 3], fault: 2)) == [2])
+        #expect(file.new(in: bar(["New", "Open", "Save", "Close", "Print"], [0, 1, 2, 3], fault: 2)) == nil)
+    }
+
     @Test(arguments: ["", "5ave"])
     func wordsThatWereNotReadMakeNoFaultNew(text: String) {
         var file = AcceptedFile()
