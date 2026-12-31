@@ -7,6 +7,8 @@ public struct Finding: Sendable {
         case gap(even: Double)
         /// The two curves do not share a centre. `inner` should be `wanted`.
         case corner(inner: Double, outer: Double, wanted: Double)
+        /// In a row or a column of boxes, the gap after this one is not like the others.
+        case spacing(gap: Double, others: Double)
     }
 
     public let fault: Fault
@@ -16,6 +18,8 @@ public struct Finding: Sendable {
     public let outer: CGRect
     /// The gap on each side the box is near; nil on a side that something else is on, or that is far.
     public let gaps: Sides<Double?>
+    /// The box after this one in a row or a column, for a fault in the gap between the two.
+    public var next: CGRect?
 }
 
 /// A box that was measured, with what is wrong with it, if anything.
@@ -23,5 +27,7 @@ public struct Reading: Sendable {
     public let inner: CGRect
     public let outer: CGRect
     public let gaps: Sides<Double?>
+    /// The box after this one, when what was measured is the gap between the two.
+    public var next: CGRect?
     public let finding: Finding?
 }

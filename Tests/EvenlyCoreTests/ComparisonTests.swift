@@ -73,6 +73,21 @@ struct ComparisonTests {
         #expect(result.past.map(\.fate) == [.fixed] && result.new.isEmpty)
     }
 
+    @Test func aRowIsFixedOnlyWhenItsGapsAgree() {
+        func space(_ gap: Double, isOdd: Bool) -> (reading: Reading, text: String) {
+            let inner = CGRect(x: 40, y: 40, width: 60, height: 24), outer = CGRect(x: 0, y: 0, width: 600, height: 400)
+            let next = CGRect(x: 100 + gap, y: 40, width: 60, height: 24)
+            let none = Sides<Double?>(top: nil, bottom: nil, left: nil, right: nil)
+            let odd = Finding(fault: .spacing(gap: gap, others: 8), isCertain: false, inner: inner, outer: outer, gaps: none, next: next)
+            return (Reading(inner: inner, outer: outer, gaps: none, next: next, finding: isOdd ? odd : nil), "A, B")
+        }
+        let before = [space(11, isOdd: true)]
+        #expect(compare(before, [space(8, isOdd: false)]).past.map(\.fate) == [.fixed])
+        #expect(compare(before, [space(10, isOdd: true)]).past.map(\.fate) == [.stillThere])
+        // The box alone, even in its frame, says nothing about the gap after it.
+        #expect(compare(before, [box(even, x: 40, y: 40, width: 60, text: "A, B")]).past.map(\.fate) == [.notSeen])
+    }
+
     @Test func aScreenWithFewerPixelsProvesNothing() {
         #expect(compare([box(uneven, text: "Save")], [box(even, text: "Save")], scale: 1).past.map(\.fate) == [.notSeen])
         #expect(compare([box(uneven, text: "Save")], [box(uneven, text: "Save")], scale: 1).past.map(\.fate) == [.stillThere])

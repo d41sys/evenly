@@ -72,6 +72,11 @@ struct Box {
         return min(left, right) < 2 && max(left, right) >= 6 || min(top, bottom) < 2 && max(top, bottom) >= 6
     }
 
+    /// Where it is, in points.
+    func rect(scale: Double) -> CGRect {
+        CGRect(x: minX / scale, y: minY / scale, width: width / scale, height: height / scale)
+    }
+
     func holds(_ other: Box) -> Bool {
         other.minX >= minX && other.minY >= minY && other.maxX <= maxX && other.maxY <= maxY
     }

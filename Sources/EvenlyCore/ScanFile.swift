@@ -37,6 +37,12 @@ public struct ScanFile: Codable, Sendable {
             var inner: Double, outer: Double, wanted: Double
         }
 
+        public struct Spacing: Codable, Sendable {
+            var gap: Double, others: Double
+            /// The box on the other side of the gap.
+            var next: Place
+        }
+
         public var isCertain: Bool
         public var inner: Place, outer: Place
         /// The sides the box is near.
@@ -45,18 +51,23 @@ public struct ScanFile: Codable, Sendable {
         public var evenGap: Double?
         /// The radii, for a fault in a corner.
         public var corner: Corner?
+        /// The gap to the next box of a row or a column, for one that is not like the others.
+        public var spacing: Spacing?
         /// The words in the box or beside it.
         public var text: String?
 
         public var finding: Finding {
             let fault: Finding.Fault = if let corner {
                 .corner(inner: corner.inner, outer: corner.outer, wanted: corner.wanted)
+            } else if let spacing {
+                .spacing(gap: spacing.gap, others: spacing.others)
             } else {
                 .gap(even: evenGap ?? 0)
             }
             return Finding(
                 fault: fault, isCertain: isCertain, inner: inner.rect, outer: outer.rect,
-                gaps: Sides(top: gaps["top"], bottom: gaps["bottom"], left: gaps["left"], right: gaps["right"]))
+                gaps: Sides(top: gaps["top"], bottom: gaps["bottom"], left: gaps["left"], right: gaps["right"]),
+                next: spacing?.next.rect)
         }
 
         public init(_ finding: Finding, text: String = "") {
@@ -71,6 +82,8 @@ public struct ScanFile: Codable, Sendable {
             case .gap(let even): evenGap = even
             case .corner(let inner, let outer, let wanted):
                 corner = Corner(inner: inner, outer: outer, wanted: wanted)
+            case .spacing(let gap, let others):
+                spacing = Spacing(gap: gap, others: others, next: Place(finding.next ?? .null))
             }
         }
     }
@@ -99,9 +112,9 @@ public struct ScanFile: Codable, Sendable {
 private extension ScanFile.Picture {
     var isPossible: Bool {
         let lengths = [width, height, scale] + findings.flatMap { entry in
-            let places = [entry.inner, entry.outer]
+            let places = [entry.inner, entry.outer] + (entry.spacing.map { [$0.next] } ?? [])
             return places.flatMap { [$0.x, $0.y, $0.width, $0.height] } + entry.gaps.values
-                + [entry.evenGap, entry.corner?.inner, entry.corner?.outer, entry.corner?.wanted]
+                + [entry.evenGap, entry.corner?.inner, entry.corner?.outer, entry.corner?.wanted, entry.spacing?.gap, entry.spacing?.others]
                 .compactMap { $0 }
         }
         return lengths.allSatisfy { abs($0) < 100_000 }

@@ -37,6 +37,10 @@ struct MarksView: View {
             context.fill(Path(strip(side, inner, gap)), with: .color(color.opacity(0.35)))
         }
         context.stroke(Path(inner.insetBy(dx: -0.75, dy: -0.75)), with: .color(color), lineWidth: 1.5)
+        if let next = finding.next?.offsetBy(dx: window.minX, dy: window.minY) {
+            context.fill(Path(space(inner, next)), with: .color(color.opacity(0.35)))
+            context.stroke(Path(next.insetBy(dx: -0.75, dy: -0.75)), with: .color(color), lineWidth: 1.5)
+        }
 
         let text = context.resolve(Text(number, format: .number).font(.caption.bold().monospacedDigit()).foregroundStyle(.white))
         let size = text.measure(in: CGSize(width: 100, height: 100))
@@ -56,12 +60,24 @@ struct MarksView: View {
         }
     }
 
+    /// What is between two boxes of a row or a column.
+    private func space(_ a: CGRect, _ b: CGRect) -> CGRect {
+        b.minX >= a.maxX
+            ? CGRect(x: a.maxX, y: a.minY, width: b.minX - a.maxX, height: a.height)
+            : CGRect(x: a.minX, y: a.maxY, width: a.width, height: b.minY - a.maxY)
+    }
+
     private func labelGaps(of finding: Finding, in window: CGRect, _ context: GraphicsContext) {
         let inner = finding.inner.offsetBy(dx: window.minX, dy: window.minY)
         let outer = finding.outer.offsetBy(dx: window.minX, dy: window.minY)
         for side in Side.allCases {
             guard let gap = finding.gaps[side] else { continue }
             label(gap.short, beside: side, inner, outer, finding.isCertain ? .red : .orange, context)
+        }
+        if case .spacing(let gap, _) = finding.fault, let next = finding.next?.offsetBy(dx: window.minX, dy: window.minY) {
+            let space = space(inner, next)
+            // Under a gap in a row, beside one in a column.
+            label(gap.short, beside: next.minX >= inner.maxX ? .bottom : .right, space, space, .orange, context)
         }
     }
 

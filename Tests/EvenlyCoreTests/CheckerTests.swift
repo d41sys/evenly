@@ -5,37 +5,6 @@ import Testing
 
 /// Pictures with a known answer: boxes drawn at two pixels for each point.
 struct CheckerTests {
-    private struct Shape {
-        var rect: CGRect, radius: Double, white: Double
-        var line: Double?
-    }
-
-    private func check(_ shapes: [Shape], scale: Double = 2) throws -> [Finding] {
-        let width = Int(400 * scale), height = Int(200 * scale)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try #require(CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.translateBy(x: 0, y: Double(height))
-        context.scaleBy(x: scale, y: -scale)
-        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: 400, height: 200))
-        for shape in shapes {
-            func fill(_ rect: CGRect, _ radius: Double, _ white: Double) {
-                context.setFillColor(red: white, green: white, blue: white, alpha: 1)
-                context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-                context.fillPath()
-            }
-            if let line = shape.line {
-                fill(shape.rect, shape.radius, line)
-                fill(shape.rect.insetBy(dx: 1, dy: 1), max(shape.radius - 1, 0), shape.white)
-            } else {
-                fill(shape.rect, shape.radius, shape.white)
-            }
-        }
-        return Checker.check(try #require(context.makeImage()), scale: scale)
-    }
-
     private let field = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 36), radius: 12, white: 0.97, line: 0.75)
 
     private func chip(top: Double, bottom: Double, left: Double, radius: Double = 8) -> Shape {

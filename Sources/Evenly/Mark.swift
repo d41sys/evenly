@@ -9,6 +9,10 @@ nonisolated struct Seen: Sendable {
     var text = ""
 
     mutating func read(_ reader: TextReader) {
+        if let next = reading.next {
+            text = [reading.inner, next].map(reader.text(in:)).filter { !$0.isEmpty }.joined(separator: ", ")
+            return
+        }
         text = reader.text(in: reading.inner)
         if text.isEmpty {
             let near = reader.text(beside: reading.inner, in: reading.outer)

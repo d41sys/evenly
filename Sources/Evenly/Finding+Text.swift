@@ -12,6 +12,8 @@ nonisolated extension Finding {
             return sides.compactMap { name, gap in gap.map { "\(name) \($0.short)" } }.joined(separator: " · ")
         case .corner(let inner, let outer, _):
             return "Inner radius \(inner.rounded().short) · Outer \(outer.rounded().short)"
+        case .spacing(let gap, let others):
+            return "Gap \(gap.short) · Others \(others.short)"
         }
     }
 
@@ -19,11 +21,16 @@ nonisolated extension Finding {
         switch fault {
         case .gap(let even): "Should be \(even.short) on each side"
         case .corner(_, _, let wanted): "Inner radius should be \(wanted.rounded().short)"
+        case .spacing(_, let others): "Should be \(others.short) like the others"
         }
     }
 
     var place: String {
-        "box \(inner.width.short)×\(inner.height.short) at (\(inner.minX.short), \(inner.minY.short))"
+        next.map { "between \(name(inner)) and \(name($0))" } ?? name(inner)
+    }
+
+    private func name(_ box: CGRect) -> String {
+        "box \(box.width.short)×\(box.height.short) at (\(box.minX.short), \(box.minY.short))"
     }
 }
 
