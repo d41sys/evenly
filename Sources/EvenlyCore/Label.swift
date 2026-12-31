@@ -6,7 +6,9 @@ extension String {
         for scalar in unicodeScalars {
             switch scalar.properties.generalCategory {
             case .control, .lineSeparator, .paragraphSeparator: plain.append(" ")
-            // Signs that are not seen, such as those that turn the direction of the text.
+            // They join the parts of an emoji, and shape words of some languages.
+            case .format where scalar == "\u{200D}" || scalar == "\u{200C}": plain.unicodeScalars.append(scalar)
+            // Signs that are not seen: they turn the direction of the text, or hide words in it.
             case .format, .privateUse, .surrogate, .unassigned: break
             default: plain.unicodeScalars.append("“”„‟\"".unicodeScalars.contains(scalar) ? "'" : scalar)
             }

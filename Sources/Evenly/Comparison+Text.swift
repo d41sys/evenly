@@ -19,6 +19,12 @@ nonisolated extension Comparison {
             .filter { $0.1.isIgnored != true && ($0.1.isCertain || suspects) }
     }
 
+    /// Whether every earlier fault is fixed and no new one is sure.
+    func isProven(suspects: Bool, _ scan: Scan) -> Bool {
+        shown(suspects: suspects, scan).allSatisfy { $0.fate == .fixed }
+            && !shownNew(suspects: suspects, scan).contains { $0.entry.isCertain }
+    }
+
     /// How many faults had each fate, such as "2 fixed, 1 still there, 1 new".
     func counts(suspects: Bool, _ scan: Scan) -> String {
         let past = shown(suspects: suspects, scan)

@@ -31,6 +31,7 @@ final class ScanController {
 
     func scan(_ app: NSRunningApplication) {
         close()
+        Report.removeOldFiles()
         let process = app.processIdentifier
         measured = process
         let model = ScanModel(appName: app.localizedName ?? "App", appID: app.bundleIdentifier ?? app.localizedName ?? "\(process)")

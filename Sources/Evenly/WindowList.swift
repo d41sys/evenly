@@ -16,8 +16,10 @@ enum WindowList {
     }
 
     /// The front window of an app and whatever it has open over it (popups, menus, sheets), front first.
-    static func front(of process: pid_t) -> [Entry] {
-        let windows = entries(of: process).filter { $0.frame.width >= 40 && $0.frame.height >= 24 }
+    static func front(of process: pid_t) -> [Entry] { front(of: entries(of: process)) }
+
+    static func front(of entries: [Entry]) -> [Entry] {
+        let windows = entries.filter { $0.frame.width >= 40 && $0.frame.height >= 24 }
         guard let main = windows.indices.first(where: { index in
             windows[index].layer == 0 && !windows[(index + 1)...].contains { windows[index].isPopup(over: $0) }
         }) else { return windows }

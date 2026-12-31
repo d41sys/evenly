@@ -9,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey = GlobalHotKey(key: kVK_ANSI_L, modifiers: controlKey | optionKey) { [controller] in
             controller.scanFrontApp()
         }
-        Report.removeOldFiles()
         Task(priority: .background) { await TextReader.warmUp() }
         // `Evenly scan <pid>` looks at that app straight away.
         let arguments = CommandLine.arguments

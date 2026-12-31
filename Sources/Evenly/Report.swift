@@ -9,12 +9,11 @@ struct Report {
     let issues: [Issue]
 
     func copy() {
-        Self.removeOldFiles()
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text(pictures: savePictures()), forType: .string)
     }
 
-    private func text(pictures: [CGWindowID: URL]) -> String {
+    func text(pictures: [CGWindowID: URL]) -> String {
         var lines = [
             "Fix the uneven gaps in the interface of “\(model.appName.asLabel)”.",
             "Gaps are in points, from the outer edge of the inner box to the outer edge of its frame, borders included.",

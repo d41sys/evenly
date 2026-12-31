@@ -1,0 +1,83 @@
+import CoreGraphics
+import EvenlyCore
+import Foundation
+import Testing
+
+@testable import Evenly
+
+/// Two fields of 300 by 36 points with a button in each, and the words that a reader finds in them.
+struct ScanTests {
+    private static let words = TextReader(lines: [("Save", 60), ("Open", 120)].map { text, y in
+        TextReader.Line(text: text, frame: CGRect(x: 60, y: y - 6, width: 30, height: 12))
+    })
+
+    private func scan(_ tops: (Double, Double), ignoring: [Ignored] = [], since earlier: ScanFile? = nil, named: Bool = true) async throws -> Scan {
+        let size = CGSize(width: 400, height: 200)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil, width: 800, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 400)
+        context.scaleBy(x: 2, y: -2)
+        func fill(_ rect: CGRect, _ radius: Double, _ white: Double) {
+            context.setFillColor(red: white, green: white, blue: white, alpha: 1)
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.fillPath()
+        }
+        fill(CGRect(origin: .zero, size: size), 0, 1)
+        for (y, top) in [(42.0, tops.0), (102, tops.1)] {
+            fill(CGRect(x: 40, y: y, width: 300, height: 36), 12, 0.9)
+            fill(CGRect(x: 46, y: y + top, width: 90, height: 24), 6, 0.7)
+        }
+        let shot = WindowShot(
+            id: 1, title: "Main", frame: CGRect(origin: .zero, size: size), image: try #require(context.makeImage()), scale: 2)
+        let scan = await Scan([shot], ignoring: ignoring)
+        return named ? scan.named(by: [0: Self.words], since: earlier) : scan
+    }
+
+    /// The entries of a scan with only the first field uneven.
+    private func save() async throws -> [Ignored] {
+        try await scan((3, 6)).file.pictures[0].findings.map(Ignored.init)
+    }
+
+    @Test func aFixIsProvenOnlyWhenAllIsEven() async throws {
+        let before = try await scan((3, 3)).file
+        #expect(before.pictures[0].findings.map(\.text) == ["Save", "Open"])
+        func compare(_ tops: (Double, Double)) async throws -> (String, Bool) {
+            let now = try await scan(tops, since: before)
+            let comparison = try #require(now.comparison)
+            return (comparison.counts(suspects: false, now), comparison.isProven(suspects: false, now))
+        }
+        #expect(try await compare((6, 6)) == ("2 fixed", true))
+        #expect(try await compare((6, 3)) == ("1 fixed, 1 still there", false))
+        #expect(try await compare((3, 3)) == ("2 still there", false))
+    }
+
+    @Test func whatIsNewComesFirst() async throws {
+        let now = try await scan((3, 3), since: try await scan((3, 6)).file)
+        #expect(now.certain.map(\.title) == ["Open", "Save"])
+        #expect(now.certain.map(\.isNew) == [true, false])
+        #expect(now.comparison?.isProven(suspects: false, now) == false)
+    }
+
+    @Test func anIgnoredGapIsCountedApart() async throws {
+        let now = try await scan((3, 3), ignoring: try await save())
+        #expect(now.certain.map(\.title) == ["Open"] && now.ignored.map(\.title) == ["Save"])
+        #expect(try await scan((2, 6), ignoring: try await save()).ignored.isEmpty)
+    }
+
+    @Test func nothingIsIgnoredBeforeTheWordsAreRead() async throws {
+        var nameless = try await save()
+        nameless[0].text = nil
+        #expect(try await scan((3, 6), ignoring: nameless, named: false).certain.count == 1)
+    }
+
+    @Test func aGapThatIsIgnoredNoMoreIsStillThere() async throws {
+        let ignored = try await save()
+        let before = try await scan((3, 6), ignoring: ignored).file
+        let without = try await scan((3, 6), since: before)
+        #expect(without.comparison?.isProven(suspects: false, without) == false)
+        let with = try await scan((3, 6), ignoring: ignored, since: before)
+        #expect(with.comparison?.isProven(suspects: false, with) == true)
+    }
+}
