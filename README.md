@@ -25,15 +25,39 @@ The certificate is made on your Mac and is trusted for nothing. macOS ties the s
 
 ## Gaps that are meant
 
-Some gaps are uneven on purpose, or are not yours to change, such as those of a system control. Point at a row and press Ignore. The gap stays away as long as its box and its measurements are the same, and comes back when one changes by more than half a point. "Ignored" at the end of the list shows them again, each with Restore.
+Some gaps are uneven on purpose, or are not yours to change, such as those of a system control. Point at a row and press Ignore. The gap stays away as long as its box and its measurements are the same, and comes back when one changes by more than half a point. "Ignored" at the end of the list shows them again, each with Restore and a field for the reason. `Evenly check --ignore` prints the reasons, and names an entry whose box was fixed.
 
 The list is `~/Library/Application Support/Evenly/ignored.json`, by app. A project can keep a copy for `--ignore`.
 
 ## Permission
 
-Evenly asks for Screen Recording, to take a picture of the windows of the app in front. The pictures are measured on your Mac and are not sent anywhere. "Copy for Agent" saves the marked picture and the numbers in your temporary folder.
+Evenly asks for Screen Recording, to take a picture of the windows of the app in front. The pictures are measured on your Mac and are not sent anywhere. "Copy for Agent" saves the marked pictures and the numbers in your temporary folder.
 
 After you turn the permission on in System Settings, reopen Evenly.
+
+## With an agent
+
+Evenly can check the work of Claude Code each time it is about to stop. In the folder of your app, run:
+
+```sh
+/path/to/Evenly.app/Contents/MacOS/Evenly init --app MyApp
+```
+
+From then on, when the code of the interface was changed, Evenly measures the window of the app. If a gap is uneven, the agent is told which one and goes on. After four tries it may stop, and you are told what is left.
+
+- **It measures only what has the change.** When the app was built before the last change, or opened before the last build, the agent is told to build it or to open it again.
+- **It measures only the page in sight.** The message to you names the window and how many boxes were measured.
+- **It says when it could not measure**, as when the app is closed, is in another Space or the terminal has no Screen Recording permission. The agent is not kept then.
+
+To start with an app that has uneven gaps already, open each page and run `Evenly accept` in the folder. It writes the page to `.evenly/accepted.json`, and from then on only a new gap, or one that got worse, keeps the agent. A page that was never accepted is measured and named, and does not keep the agent. The file has the words that Evenly read from the window, so look at it before you share it.
+
+`init` adds a hook to `.claude/settings.json`, a few lines to `AGENTS.md`, and `.evenly/config.json`. What these files had stays. `init --remove` takes all of it out. The settings are:
+
+| Key | What it does |
+|---|---|
+| `app` | The app to measure, by its name or its bundle identifier |
+| `files` | Which files draw the interface, such as `["Sources/App/*.swift"]`. A star stands for any path. Without it, every Swift, web, Dart, QML and Rust interface file that is not a test |
+| `build` | `false` for an app that shows a change without a build, as with hot reload. Evenly then cannot tell an old app from a new one |
 
 ## Command line
 
@@ -52,6 +76,7 @@ cd build/Evenly.app/Contents/MacOS
 | `--all` | Prints the suspects too |
 | `--json` | Prints everything that was found, with exact numbers, for a program to read. `boxes` is how many boxes were measured. Its `version` goes up when an older reader would misunderstand it |
 | `--against` | Compares with an earlier `--json` file |
+| `--accepted` | Counts only what is new or worse than in the file of `Evenly accept` |
 | `--ignore` | Leaves out what is on a list of gaps that are meant, and counts them |
 
 To prove a fix, save a scan, make the fix, and compare:
@@ -69,8 +94,8 @@ With `--app` macOS asks for the Screen Recording permission of your terminal, no
 
 | Exit code | Meaning |
 |---|---|
-| 0 | No uneven gaps. With `--against`: all are fixed and none is new |
-| 1 | At least one uneven gap. With `--against`: one is still there, new or not seen |
+| 0 | No uneven gaps. With `--against`: all are fixed and none is new. With `--accepted`: none is new or worse |
+| 1 | At least one uneven gap. With `--against`: one is still there, new or not seen. With `--accepted`: one is new or worse |
 | 2 | A wrong argument, or something that could not be measured, such as a picture without a box near the edge of another |
 
 ## Tests
