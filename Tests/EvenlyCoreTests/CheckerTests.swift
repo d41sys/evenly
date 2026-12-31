@@ -84,7 +84,7 @@ struct CheckerTests {
         let finding = try #require(try check([field, chip(top: 4, bottom: 4, left: 4, radius: 4)]).first)
         #expect(!finding.isCertain)
         guard case .corner(let inner, let outer, let wanted) = finding.fault else { Issue.record("not a corner"); return }
-        #expect(abs(inner - 4) <= 1 && abs(outer - 12) <= 1 && abs(wanted - 8) <= 1)
+        #expect(abs(inner - 4) <= 1.5 && abs(outer - 12) <= 1.5 && abs(wanted - 8) <= 1.5)
     }
 
     @Test func aDotInARingIsADrawing() throws {

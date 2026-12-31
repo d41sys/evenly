@@ -31,6 +31,10 @@ struct ResultsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(headline).font(.headline)
                 Text(model.appName).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                if let changes = model.changes {
+                    Text(changes).font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .help("Since the last time you measured this app")
+                }
             }
             Spacer(minLength: 0)
             Button("Close", systemImage: "xmark", action: onClose)
@@ -61,7 +65,7 @@ struct ResultsView: View {
             .help("May be on purpose: wide gaps, lists that scroll, corners that do not share a centre")
         }
         if !model.issues.isEmpty {
-            CopyButton(title: "Copy for Agent") { Report(appName: model.appName, scan: scan, issues: model.issues).copy() }
+            CopyButton(title: "Copy for Agent") { Report(model: model, scan: scan, issues: model.issues).copy() }
         }
     }
 

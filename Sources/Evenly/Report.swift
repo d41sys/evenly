@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The text an agent is given, with a marked picture of each window beside it.
 struct Report {
-    let appName: String
+    let model: ScanModel
     let scan: Scan
     let issues: [Issue]
 
@@ -14,7 +14,7 @@ struct Report {
 
     private func text(pictures: [CGWindowID: URL]) -> String {
         var lines = [
-            "Fix the uneven gaps in the interface of \(appName).",
+            "Fix the uneven gaps in the interface of \(model.appName).",
             "Gaps are in points, from the outer edge of the inner box to the outer edge of its frame, borders included.",
             "One item may be a component used in many places: fix the component, not each place.",
         ]
@@ -37,12 +37,34 @@ struct Report {
                 if marks.count > 5 { lines.append("   - and \(marks.count - 5) more like it") }
             }
         }
+        if let command = checkCommand() {
+            lines += [
+                "", "## Check the fix", "", "Build and open the app at the same page, scrolled to the same place, in a window of the same size. Then run:", "",
+                "    \(command)", "",
+                "It says what became of each fault: fixed, still there, new, or not seen. Only \"fixed\" proves a fix. "
+                    + "It ends with 0 when all are fixed and none is new.",
+            ]
+            if issues.count < model.issues.count {
+                lines.append("The app has other faults that are not in this list. They are printed as \"still there\".")
+            }
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// The command that measures the app again and compares it with this scan, which it saves.
+    private func checkCommand() -> String? {
+        let file = Self.folder.appending(path: "evenly-\(Int(Date.now.timeIntervalSince1970)).json")
+        guard scan.hasWords, let program = Bundle.main.executablePath, let data = try? scan.file.encoded(),
+            (try? data.write(to: file)) != nil else { return nil }
+        let words = [program, "check", "--app", model.appID, "--against", file.path(percentEncoded: false)]
+            + (issues.contains { !$0.finding.isCertain } ? ["--all"] : [])
+        return words.map { "'" + $0.replacing("'", with: "'\\''") + "'" }.joined(separator: " ")
+    }
+
+    private static let folder = URL.temporaryDirectory.appending(path: "Evenly")
+
     private func savePictures() -> [CGWindowID: URL] {
-        let folder = URL.temporaryDirectory.appending(path: "Evenly")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         var pictures: [CGWindowID: URL] = [:]
         for shot in scan.shots where issues.contains(where: { $0.marks.contains { $0.window == shot.id } }) {
             let marked = MarksView(issues: issues, frames: [shot.id: CGRect(origin: .zero, size: shot.frame.size)], hovered: nil)
@@ -53,7 +75,7 @@ struct Report {
             guard let image = renderer.cgImage,
                 let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
             else { continue }
-            let file = folder.appending(path: "evenly-\(Int(Date.now.timeIntervalSince1970))-\(shot.id).png")
+            let file = Self.folder.appending(path: "evenly-\(Int(Date.now.timeIntervalSince1970))-\(shot.id).png")
             if (try? data.write(to: file)) != nil { pictures[shot.id] = file }
         }
         return pictures

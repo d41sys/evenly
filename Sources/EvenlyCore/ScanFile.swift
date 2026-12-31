@@ -8,11 +8,17 @@ public struct ScanFile: Codable, Sendable {
 
     public struct Picture: Codable, Sendable {
         public var picture: String
+        /// The size of the picture in points.
+        public var width: Double, height: Double
+        /// Pixels per point.
+        public var scale: Double
         public var findings: [Entry]
 
-        public init(picture: String, findings: [Finding]) {
+        public init(picture: String, size: CGSize, scale: Double, findings: [Entry]) {
             self.picture = picture
-            self.findings = findings.map(Entry.init)
+            (width, height) = (size.width, size.height)
+            self.scale = scale
+            self.findings = findings
         }
     }
 
@@ -39,8 +45,22 @@ public struct ScanFile: Codable, Sendable {
         public var evenGap: Double?
         /// The radii, for a fault in a corner.
         public var corner: Corner?
+        /// The words in the box or beside it.
+        public var text: String?
 
-        public init(_ finding: Finding) {
+        public var finding: Finding {
+            let fault: Finding.Fault = if let corner {
+                .corner(inner: corner.inner, outer: corner.outer, wanted: corner.wanted)
+            } else {
+                .gap(even: evenGap ?? 0)
+            }
+            return Finding(
+                fault: fault, isCertain: isCertain, inner: inner.rect, outer: outer.rect,
+                gaps: Sides(top: gaps["top"], bottom: gaps["bottom"], left: gaps["left"], right: gaps["right"]))
+        }
+
+        public init(_ finding: Finding, text: String = "") {
+            self.text = text.isEmpty ? nil : text
             isCertain = finding.isCertain
             inner = Place(finding.inner)
             outer = Place(finding.outer)
@@ -62,9 +82,28 @@ public struct ScanFile: Codable, Sendable {
         self.pictures = pictures
     }
 
+    /// The scan in a file; nil when this version cannot read it, or when it has lengths no screen has.
+    public init?(_ data: Data) {
+        guard let file = try? JSONDecoder().decode(ScanFile.self, from: data), file.version == Self.version,
+            file.pictures.allSatisfy(\.isPossible) else { return nil }
+        self = file
+    }
+
     public func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
+    }
+}
+
+private extension ScanFile.Picture {
+    var isPossible: Bool {
+        let lengths = [width, height, scale] + findings.flatMap { entry in
+            let places = [entry.inner, entry.outer]
+            return places.flatMap { [$0.x, $0.y, $0.width, $0.height] } + entry.gaps.values
+                + [entry.evenGap, entry.corner?.inner, entry.corner?.outer, entry.corner?.wanted]
+                .compactMap { $0 }
+        }
+        return lengths.allSatisfy { abs($0) < 100_000 }
     }
 }

@@ -11,14 +11,14 @@ nonisolated extension Finding {
             ]
             return sides.compactMap { name, gap in gap.map { "\(name) \($0.short)" } }.joined(separator: " · ")
         case .corner(let inner, let outer, _):
-            return "Inner radius \(inner.short) · Outer \(outer.short)"
+            return "Inner radius \(inner.rounded().short) · Outer \(outer.rounded().short)"
         }
     }
 
     var advice: String {
         switch fault {
         case .gap(let even): "Should be \(even.short) on each side"
-        case .corner(_, _, let wanted): "Inner radius should be \(wanted.short)"
+        case .corner(_, _, let wanted): "Inner radius should be \(wanted.rounded().short)"
         }
     }
 

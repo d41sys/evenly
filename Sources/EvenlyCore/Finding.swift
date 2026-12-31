@@ -17,3 +17,11 @@ public struct Finding: Sendable {
     /// The gap on each side the box is near; nil on a side that something else is on, or that is far.
     public let gaps: Sides<Double?>
 }
+
+/// A box that was measured, with what is wrong with it, if anything.
+public struct Reading: Sendable {
+    public let inner: CGRect
+    public let outer: CGRect
+    public let gaps: Sides<Double?>
+    public let finding: Finding?
+}

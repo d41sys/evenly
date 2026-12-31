@@ -3,6 +3,7 @@ import SwiftUI
 /// One fault. A press copies only this one.
 struct IssueRow: View {
     let issue: Issue
+    let isNew: Bool
     let isHovered: Bool
     let hover: Namespace.ID
     let copy: () -> Void
@@ -21,11 +22,12 @@ struct IssueRow: View {
                     .frame(minWidth: 18, minHeight: 18)
                     .background(issue.finding.isCertain ? .red : .orange, in: .capsule)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(issue.title).lineLimit(1)
                         if issue.marks.count > 1 {
                             Text("×\(issue.marks.count)").foregroundStyle(.secondary).monospacedDigit()
                         }
+                        if isNew { Text("New").font(.caption.bold()) }
                     }
                     Text(issue.finding.measured).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }

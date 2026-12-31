@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import EvenlyCore
 
 /// Looks at the app in front and keeps the list and the marks on screen until Escape, or until
 /// another app comes to the front.
@@ -10,6 +11,8 @@ final class ScanController {
     private var work: Task<Void, Never>?
     private var measured: pid_t?
     private var hasAskedForPermission = false
+    /// The last scan of each app on each kind of screen, to tell what a fix did. Gone when Evenly quits.
+    private var lastScans: [String: ScanFile] = [:]
 
     init() {
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -30,7 +33,7 @@ final class ScanController {
         close()
         let process = app.processIdentifier
         measured = process
-        let model = ScanModel(appName: app.localizedName ?? "App")
+        let model = ScanModel(appName: app.localizedName ?? "App", appID: app.bundleIdentifier ?? app.localizedName ?? "\(process)")
         let window = WindowList.front(of: process).last?.frame
         guard let screen = screen(of: window) ?? NSScreen.main else { return }
 
@@ -50,7 +53,9 @@ final class ScanController {
             hasAskedForPermission = true
             return
         }
-        work = Task { await look(at: process, model, on: screen) }
+        // An app that was built again is another process with the same identifier.
+        let name = app.bundleIdentifier ?? model.appName
+        work = Task { await look(at: process, called: name, model, on: screen) }
     }
 
     /// The marks belong to one app, so they go when another one takes its place, also while it is
@@ -71,7 +76,7 @@ final class ScanController {
         escape = nil
     }
 
-    private func look(at process: pid_t, _ model: ScanModel, on screen: NSScreen) async {
+    private func look(at process: pid_t, called name: String, _ model: ScanModel, on screen: NSScreen) async {
         let shots: [WindowShot]
         do {
             shots = try await WindowCapture.shots(of: process)
@@ -83,7 +88,12 @@ final class ScanController {
             model.state = .failed("This app has no open window.")
             return
         }
-        let scan = await Scan(shots)
+        // A screen with fewer pixels shows less, so it is compared with itself.
+        let name = "\(name) at \(shots[0].scale)"
+        let earlier = lastScans[name].flatMap { $0.pictures.contains { !$0.findings.isEmpty } ? $0 : nil }
+        var scan = await Scan(shots)
+        // What is new comes first, so the list waits for the comparison rather than change its order.
+        if earlier != nil { scan = await scan.withText(since: earlier) }
         guard !Task.isCancelled else { return }
         model.frames = Dictionary(uniqueKeysWithValues: shots.map { ($0.id, $0.frame) })
         model.state = .done(scan)
@@ -91,11 +101,14 @@ final class ScanController {
         self.overlay = overlay
         overlay.orderFrontRegardless()
 
-        async let named = scan.withText()
         async let following: Void = follow(process, shots, model)
-        let full = await named
-        guard !Task.isCancelled else { return }
-        model.state = .done(full)
+        if earlier == nil {
+            let named = await scan.withText()
+            guard !Task.isCancelled else { return }
+            scan = named
+            model.state = .done(scan)
+        }
+        if scan.hasWords { lastScans[name] = scan.file }
         await following
     }
 

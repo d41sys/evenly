@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds Evenly.app into build/, signed with the certificate from certificate.sh. The signature asks
+# Builds build/Evenly.app, or the app at the path it is given, signed with the certificate from certificate.sh. The signature asks
 # for that certificate, not for the exact build, so the screen recording permission outlives a rebuild.
 set -e
 cd "$(dirname "$0")/.."
 CERTIFICATE=$(security find-certificate -c "Evenly Signing" -Z 2>/dev/null | awk '/^SHA-1 hash:/ { print $3 }')
 [ -n "$CERTIFICATE" ] || { echo "Run scripts/certificate.sh first." >&2; exit 1; }
 swift build -c release
-APP=build/Evenly.app
+APP=${1:-build/Evenly.app}
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/Evenly "$APP/Contents/MacOS/Evenly"
@@ -26,6 +26,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-codesign --force --sign "$CERTIFICATE" --requirements \
+codesign --force --options runtime --sign "$CERTIFICATE" --requirements \
     "=designated => identifier \"dev.d41sy.evenly\" and certificate leaf = H\"$CERTIFICATE\"" "$APP"
 echo "$APP"

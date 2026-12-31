@@ -4,39 +4,84 @@ import EvenlyCore
 /// What was found in an app's front window and the popups over it.
 nonisolated struct Scan: Sendable {
     let shots: [WindowShot]
-    private(set) var certain: [Issue]
-    private(set) var suspected: [Issue]
+    private(set) var certain: [Issue] = []
+    private(set) var suspected: [Issue] = []
+    /// What became of the faults of an earlier scan; nil when there is none of this page.
+    private(set) var comparison: Comparison?
     /// How many boxes were looked at.
     let boxCount: Int
+    /// False when the words could not be read, so no box can be told from another like it.
+    private(set) var hasWords = false
+
+    /// What was measured in each shot.
+    private var seen: [[Seen]]
 
     @concurrent
     init(_ shots: [WindowShot]) async {
-        var marks: [Mark] = [], boxCount = 0
+        var seen: [[Seen]] = [], boxCount = 0
         for (index, shot) in shots.enumerated() {
-            guard let map = Bitmap(shot.image, scale: shot.scale) else { continue }
-            let checker = Checker(map)
-            boxCount += checker.boxCount
-            for finding in checker.findings() {
-                let onScreen = finding.inner.offsetBy(dx: shot.frame.minX, dy: shot.frame.minY)
+            let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init)
+            boxCount += checker?.boxCount ?? 0
+            seen.append((checker?.readings() ?? []).compactMap { reading in
+                let onScreen = reading.inner.offsetBy(dx: shot.frame.minX, dy: shot.frame.minY)
                 let isCovered = shots[..<index].contains { $0.frame.contains(onScreen) }
-                if !isCovered { marks.append(Mark(window: shot.id, finding: finding)) }
-            }
+                return isCovered ? nil : Seen(window: shot.id, reading: reading)
+            })
         }
         self.shots = shots
         self.boxCount = boxCount
-        certain = Issue.grouped(marks.filter(\.finding.isCertain))
-        suspected = Issue.grouped(marks.filter { !$0.finding.isCertain }, from: certain.count + 1)
+        self.seen = seen
+        group()
     }
 
-    /// The same scan with the words of each box, which take longer to read than the boxes to find.
-    func withText() async -> Scan {
-        var readers: [CGWindowID: TextReader] = [:]
-        for shot in shots where (certain + suspected).contains(where: { $0.marks.contains { $0.window == shot.id } }) {
-            readers[shot.id] = await TextReader(shot)
-        }
+    var file: ScanFile {
+        ScanFile(pictures: zip(shots, seen).map { shot, seen in
+            ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, findings: seen.compactMap { item in
+                item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
+            })
+        })
+    }
+
+    func entry(at place: Comparison.Place) -> ScanFile.Entry? {
+        let item = seen[place.window][place.box]
+        return item.reading.finding.map { ScanFile.Entry($0, text: item.text) }
+    }
+
+    /// The same scan with the words of each box, which take longer to read than the boxes to find,
+    /// and with what became of the faults of an earlier one.
+    func withText(since earlier: ScanFile? = nil) async -> Scan {
+        let hadFaults = earlier?.pictures.contains { !$0.findings.isEmpty } ?? false
         var scan = self
-        for index in scan.certain.indices { scan.certain[index].read(readers) }
-        for index in scan.suspected.indices { scan.suspected[index].read(readers) }
+        do {
+            for index in shots.indices where hadFaults || seen[index].contains(where: { $0.reading.finding != nil }) {
+                let reader = try await TextReader(shots[index])
+                for box in scan.seen[index].indices { scan.seen[index][box].read(reader) }
+            }
+        } catch {
+            return self
+        }
+        scan.hasWords = true
+        if let earlier {
+            scan.comparison = Comparison(earlier: earlier, now: zip(shots, scan.seen).map { shot, seen in
+                Comparison.Window(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: seen.map { ($0.reading, $0.text) })
+            })
+        }
+        scan.group()
         return scan
+    }
+
+    private mutating func group() {
+        var marks: [Mark] = []
+        for window in seen.indices {
+            for (box, item) in seen[window].enumerated() {
+                guard let finding = item.reading.finding else { continue }
+                let isNew = comparison?.new.contains(Comparison.Place(window: window, box: box)) ?? false
+                marks.append(Mark(window: item.window, finding: finding, text: item.text, isNew: isNew))
+            }
+        }
+        // What a fix broke comes first.
+        marks = marks.filter(\.isNew) + marks.filter { !$0.isNew }
+        certain = Issue.grouped(marks.filter(\.finding.isCertain))
+        suspected = Issue.grouped(marks.filter { !$0.finding.isCertain }, from: certain.count + 1)
     }
 }
