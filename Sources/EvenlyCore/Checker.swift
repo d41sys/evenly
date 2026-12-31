@@ -26,9 +26,9 @@ public struct Checker {
         self.map = map
         // No one way sees every box. A shadow over a control leaves it whole only when the steps may
         // be larger, and a frame a little off the page is whole only by its own colour.
-        boxes = BoxFinder(map: map, regions: [
-            Regions(map, tolerance: 1), Regions(map, tolerance: 3), Regions(map, reach: 3),
-        ]).boxes()
+        boxes = BoxFinder(map: map).boxes([
+            { Regions(map, tolerance: 1) }, { Regions(map, tolerance: 3) }, { Regions(map, reach: 3) },
+        ])
     }
 
     public static func check(_ image: CGImage, scale: Double) -> [Finding] {

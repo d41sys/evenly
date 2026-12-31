@@ -1,22 +1,32 @@
+import Dispatch
+import Synchronization
+
 /// Finds the rounded rectangles among the areas of a picture.
 struct BoxFinder {
     /// The smallest side of a box, in points. Under it are letters, ticks and dots.
     static let smallest = 14.0
 
     let map: Bitmap
-    /// The same picture, split into areas in more than one way.
-    let regions: [Regions]
 
-    func boxes() -> [Box] {
-        let least = Int(Self.smallest * map.scale)
-        let found = regions.flatMap { regions in
-            regions.areas.indices.compactMap { label -> Box? in
-                let area = regions.areas[label]
-                guard area.maxX - area.minX + 1 >= least, area.maxY - area.minY + 1 >= least else { return nil }
-                return box(of: label, in: regions)
-            }
+    /// `splits` are ways to split the picture into areas. Each keeps a number for every pixel, so it is
+    /// made, looked at and let go of on its own, all at the same time.
+    func boxes(_ splits: [@Sendable () -> Regions]) -> [Box] {
+        let parts = Mutex([[Box]](repeating: [], count: splits.count))
+        DispatchQueue.concurrentPerform(iterations: splits.count) { index in
+            let found = boxes(in: splits[index]())
+            parts.withLock { $0[index] = found }
         }
+        let found = parts.withLock { $0.flatMap(\.self) }
         return joined(found.sorted { $0.width * $0.height > $1.width * $1.height }).map { withLine(refined($0)) }
+    }
+
+    private func boxes(in regions: Regions) -> [Box] {
+        let least = Int(Self.smallest * map.scale)
+        return regions.areas.indices.compactMap { label in
+            let area = regions.areas[label]
+            guard area.maxX - area.minX + 1 >= least, area.maxY - area.minY + 1 >= least else { return nil }
+            return box(of: label, in: regions)
+        }
     }
 
     /// The box an area draws, or nil when its outline is not a rounded rectangle. A line around a
