@@ -52,6 +52,13 @@ struct ComparisonTests {
     }
 
     /// The same control with other words in the same place is another page.
+    @Test func theCrossOfATagIsReadInMoreThanOneWay() {
+        for (was, now) in [("Product ×", "Product X"), ("Product", "Product x")] {
+            #expect(compare([box(uneven, text: was)], [box(even, text: now)]).past.map(\.fate) == [.fixed])
+        }
+        #expect(compare([box(uneven, text: "X")], [box(even, text: "Y")]).past.map(\.fate) == [.notSeen])
+    }
+
     @Test func anotherPageIsNeverFixed() {
         #expect(compare([box(uneven, text: "Save")], [box(even, text: "Delete")]).past.map(\.fate) == [.notSeen])
         #expect(compare([box(uneven, text: "Save")], [box(even)]).past.map(\.fate) == [.notSeen])
