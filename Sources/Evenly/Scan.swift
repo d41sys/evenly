@@ -39,6 +39,32 @@ nonisolated struct Scan: Sendable {
         group()
     }
 
+    /// Every box of each shot, with its words.
+    var windows: [Comparison.Window] {
+        zip(shots, seen).map { shot, seen in
+            Comparison.Window(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: seen.map { ($0.reading, $0.text) })
+        }
+    }
+
+    /// The faults that count, and those of pages that were never accepted, which are only told. Without a
+    /// file every sure fault counts.
+    func judged(by accepted: AcceptedFile?) -> (count: [Issue], told: [Issue], unknown: [Int]) {
+        var count: [Mark] = [], told: [Mark] = [], unknown: [Int] = []
+        for (index, window) in windows.enumerated() {
+            let new = accepted?.new(in: window)
+            let isUnknown = accepted != nil && new == nil && boxCounts[index] > 0
+            if isUnknown { unknown.append(index) }
+            for (box, item) in seen[index].enumerated() {
+                guard let finding = item.reading.finding, finding.isCertain, entry(finding, item).isIgnored != true,
+                    new?.contains(box) ?? true else { continue }
+                let mark = Mark(window: item.window, finding: finding, text: item.text)
+                if isUnknown { told.append(mark) } else { count.append(mark) }
+            }
+        }
+        let first = Issue.grouped(count)
+        return (first, Issue.grouped(told, from: first.count + 1), unknown)
+    }
+
     var file: ScanFile {
         ScanFile(pictures: zip(zip(shots, boxCounts), seen).map { pair, seen in
             let (shot, boxes) = pair
@@ -77,15 +103,27 @@ nonisolated struct Scan: Sendable {
     }
 
     /// The same scan with the words of each box, which take longer to read than the boxes to find,
-    /// and with what became of the faults of an earlier one.
-    func withText(since earlier: ScanFile? = nil) async -> Scan {
-        let hadFaults = earlier?.pictures.contains { !$0.findings.isEmpty } ?? false
+    /// and with what became of the faults of an earlier one. With `all` also the words of a window
+    /// without a fault.
+    func withText(since earlier: ScanFile? = nil, all: Bool = false) async -> Scan {
+        let hadFaults = all || earlier?.pictures.contains { !$0.findings.isEmpty } ?? false
         var readers: [Int: TextReader] = [:]
         for index in shots.indices where hadFaults || seen[index].contains(where: { $0.reading.finding != nil }) {
             guard let reader = try? await TextReader(shots[index], boxes: seen[index].flatMap { [$0.reading.inner, $0.reading.next].compactMap(\.self) }) else { return self }
             readers[index] = reader
         }
         return named(by: readers, since: earlier)
+    }
+
+    /// The same, and says why when it takes long.
+    func withTextAndNote(since earlier: ScanFile? = nil, all: Bool) async -> Scan {
+        // The system prepares its text reader once for each new copy of a program.
+        let note = Task {
+            try await Task.sleep(for: .seconds(3))
+            complain("Reading the words in the picture. The first time after an install takes a few minutes.")
+        }
+        defer { note.cancel() }
+        return await withText(since: earlier, all: all)
     }
 
     /// The same scan with the words that the reader of each shot found.
@@ -96,9 +134,7 @@ nonisolated struct Scan: Sendable {
         }
         scan.hasWords = true
         if let earlier {
-            scan.comparison = Comparison(earlier: earlier, now: zip(shots, scan.seen).map { shot, seen in
-                Comparison.Window(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: seen.map { ($0.reading, $0.text) })
-            })
+            scan.comparison = Comparison(earlier: earlier, now: scan.windows)
         }
         scan.group()
         return scan
