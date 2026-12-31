@@ -48,6 +48,14 @@ nonisolated struct Scan: Sendable {
         })
     }
 
+    /// Whether the same windows have the same boxes with the same gaps.
+    func measures(sameAs other: Scan) -> Bool {
+        shots.map(\.id) == other.shots.map(\.id) && boxCounts == other.boxCounts
+            && zip(seen, other.seen).allSatisfy { mine, others in
+                mine.count == others.count && zip(mine, others).allSatisfy { $0.reading.measures(sameAs: $1.reading) }
+            }
+    }
+
     /// The same scan with another list of what is meant.
     func ignoring(_ list: [Ignored]) -> Scan {
         var scan = self
