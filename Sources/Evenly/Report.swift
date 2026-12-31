@@ -44,7 +44,7 @@ struct Report {
                 "It says what became of each fault: fixed, still there, new, or not seen. Only \"fixed\" proves a fix. "
                     + "It ends with 0 when all are fixed and none is new.",
             ]
-            if issues.count < model.issues.count {
+            if issues.count < model.faults.count {
                 lines.append("The app has other faults that are not in this list. They are printed as \"still there\".")
             }
         }
@@ -57,6 +57,7 @@ struct Report {
         guard scan.hasWords, let program = Bundle.main.executablePath, let data = try? scan.file.encoded(),
             (try? data.write(to: file)) != nil else { return nil }
         let words = [program, "check", "--app", model.appID, "--against", file.path(percentEncoded: false)]
+            + (model.ignoring.isEmpty ? [] : ["--ignore", IgnoreStore.file.path(percentEncoded: false)])
             + (issues.contains { !$0.finding.isCertain } ? ["--all"] : [])
         return words.map { "'" + $0.replacing("'", with: "'\\''") + "'" }.joined(separator: " ")
     }

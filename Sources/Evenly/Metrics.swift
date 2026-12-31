@@ -6,4 +6,5 @@ enum Metrics {
     static let innerRadius = outerRadius - gap
     static let rowHeight = 46.0
     static let buttonHeight = 32.0
+    static let iconButtonSize = 24.0
 }

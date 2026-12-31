@@ -55,6 +55,8 @@ public struct ScanFile: Codable, Sendable {
         public var spacing: Spacing?
         /// The words in the box or beside it.
         public var text: String?
+        /// Whether it is on the list of what is meant.
+        public var isIgnored: Bool?
 
         public var finding: Finding {
             let fault: Finding.Fault = if let corner {

@@ -57,6 +57,17 @@ struct ResultsView: View {
         } else {
             message(nil, detail: "Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes").")
         }
+        if let problem = model.ignoreProblem { message(nil, detail: problem) }
+        if !scan.suspected.isEmpty || !scan.ignored.isEmpty {
+            HStack(spacing: Metrics.gap) { more(scan) }
+        }
+        if !model.faults.isEmpty {
+            CopyButton(title: "Copy for Agent") { Report(model: model, scan: scan, issues: model.faults).copy() }
+        }
+    }
+
+    @ViewBuilder
+    private func more(_ scan: Scan) -> some View {
         if !scan.suspected.isEmpty {
             Button(model.showsSuspects ? "Hide Suspects" : "Show \(scan.suspected.count) \(scan.suspected.count == 1 ? "Suspect" : "Suspects")") {
                 model.showsSuspects.toggle()
@@ -64,8 +75,12 @@ struct ResultsView: View {
             .buttonStyle(QuietButtonStyle())
             .help("May be on purpose: wide gaps, lists that scroll, corners that do not share a centre")
         }
-        if !model.issues.isEmpty {
-            CopyButton(title: "Copy for Agent") { Report(model: model, scan: scan, issues: model.issues).copy() }
+        if !scan.ignored.isEmpty {
+            Button(model.showsIgnored ? "Hide Ignored" : "Show \(scan.ignored.reduce(0) { $0 + $1.marks.count }) Ignored") {
+                model.showsIgnored.toggle()
+            }
+            .buttonStyle(QuietButtonStyle())
+            .help("Gaps you said are meant. Each can be restored.")
         }
     }
 
