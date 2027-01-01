@@ -181,6 +181,30 @@ struct CheckerTests {
         }
     }
 
+    /// A faint shadow ends in the same few colours on each side, as a line around the card would.
+    @Test(arguments: [1.0, 2.0], [4.0, 6])
+    func theEndOfAFaintShadowIsNoFrame(scale: Double, blur: Double) throws {
+        for radius in [6.0, 10, 12] {
+            let card = Shape(rect: CGRect(x: 40, y: 40, width: 94, height: 32), radius: radius, white: 1, shadow: 0.1, blur: blur)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 44, height: 24), radius: 4, white: 0.8)
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
+    /// Turned into another space, colours that were the same may come out a level apart.
+    @Test func theColoursOfTheDisplayAreKept() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let pink = try #require(CGColor(colorSpace: space, components: [1, 0.2, 0.4, 1]))
+        context.setFillColor(pink)
+        context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let image = try #require(context.makeImage())
+        let bitmap = try #require(Bitmap(image, scale: 1))
+        #expect(bitmap[0, 0] & 0xffffff == 0x6633ff)
+    }
+
     /// Where the shadow has the colour of the card, nobody sees where the card ends.
     @Test(arguments: [1.0, 2.0])
     func anEdgeLostInItsShadowIsNotSure(scale: Double) throws {

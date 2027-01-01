@@ -19,7 +19,6 @@ enum WindowCapture {
             // A popup is a window of its own here. Taken along, it would shrink the picture to fit.
             settings.includeChildWindows = false
             settings.captureResolution = .best
-            settings.colorSpaceName = CGColorSpace.sRGB
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
             shots.append(WindowShot(id: entry.id, title: (window.title ?? "").asLabel, frame: entry.frame, image: image, scale: scale))
         }

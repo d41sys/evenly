@@ -171,7 +171,8 @@ struct BoxFinder {
         // Where it gets steadily darker for three pixels inward, this is the rim of a shadow.
         if let deeper = colour(-2) {
             let inward = [distance(near, edge), distance(edge, inside), distance(inside, deeper)]
-            if inward.min()! >= 2, distance(near, deeper) >= inward.reduce(0, +) - 2 { return false }
+            let least = inward.min()!, most = inward.max()!
+            if least >= 2 || least == 1 && most <= 6, distance(near, deeper) >= inward.reduce(0, +) - 2 { return false }
         }
         // A shadow changes with every pixel, each time by nearly as much. A line that runs along the box
         // changes once.
@@ -276,7 +277,8 @@ struct BoxFinder {
         // edge is between them. A single pixel may also be a blend, which is between the colours next to
         // it, where a line stands out from both at two sides or more.
         let even = starts.compactMap { line($0.0, $0.1, $0.2, $0.3, most, within: 1) }
-        let isRing = even.count == 4 && even.max()! - even.min()! <= 1 && (even.min()! >= 2 || starts.count(where: standsOut) >= 2)
+        // A faint shadow also ends in the same colours all around, so the box has to end before it.
+        let isRing = Side.allCases.allSatisfy(isBreak(box)) && even.count == 4 && even.max()! - even.min()! <= 1 && (even.min()! >= 2 || starts.count(where: standsOut) >= 2)
             && starts.allSatisfy { distance(map[$0.0, $0.1], map[starts[0].0, starts[0].1]) <= 1 }
         let widths = isRing ? [Int](repeating: even.min()!, count: 4) : starts.compactMap { line($0.0, $0.1, $0.2, $0.3, most) }
         guard widths.count == 4, let least = widths.min(), let widest = widths.max(), widest - least <= 1 else { return box }
