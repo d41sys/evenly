@@ -35,6 +35,15 @@ struct SeededFaultsTests {
     private static let line = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 12, white: 0.97, line: 0.8)
     private static let faint = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 12, white: 0.984)
     private static let square = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 0, white: 0.93)
+    private static let card = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 8, white: 0.93)
+
+    /// What makes a frame of this height the bar at the top of a card: square lower corners, a line
+    /// and the rest of the card.
+    private static func cardBody(_ height: Double) -> [Shape] {
+        [(40.0, height - 8, 8.0, 8.0, 0.93), (312, height - 8, 8, 8, 0.93), (40, height, 280, 1, 0.8), (40, height + 1, 280, 50, 0.93)].map {
+            Shape(rect: CGRect(x: $0.0, y: 40 + $0.1, width: $0.2, height: $0.3), radius: 0, white: $0.4)
+        }
+    }
     private static let round = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 16, white: 0.93)
 
     private static func box(_ width: Double, _ height: Double, radius: Double, white: Double = 0.75) -> Shape {
@@ -57,6 +66,16 @@ struct SeededFaultsTests {
         Case(name: "12, more below", clean: [12, 12, 12], fault: [12, 16, 12], isSure: false),
         Case(name: "16, less above", clean: [16, 16, 16], fault: [12, 16, 16], isSure: false),
         Case(name: "16, less on the left", clean: [16, 16, 16], fault: [16, 16, 12], isSure: false),
+        // In the middle of the height, so the gap at the side is the one that is off.
+        Case(name: "9, four more on the left", clean: [9, 9, 9], fault: [9, 9, 13]),
+        Case(name: "11, two more on the left", clean: [11, 11, 11], fault: [11, 11, 13]),
+        Case(name: "13, two less on the left", clean: [13, 13, 13], fault: [13, 13, 11]),
+        Case(name: "12, one more on the left", clean: [12, 12, 12], fault: [12, 12, 13], isSure: false),
+        Case(name: "12, three more on the left", clean: [12, 12, 12], fault: [12, 12, 15], isSure: false),
+        Case(name: "11 above and 13 below", clean: [11, 11, 11], fault: [11, 13, 11], isSure: false),
+        Case(name: "the bar at the top of a card", clean: [9, 9, 9], fault: [9, 9, 13], frame: card, over: cardBody(42)),
+        Case(name: "the bar at the top of a card, one more on the left", clean: [9, 9, 9], fault: [9, 9, 10], frame: card, isSure: false, over: cardBody(42)),
+        Case(name: "a line that is not at the end of the bar", clean: [9, 9, 9], fault: [9, 11, 9], frame: card, isSure: false, over: cardBody(44)),
         // Two and more points.
         Case(name: "4 above and 8 below", clean: [6, 6, 6], fault: [4, 8, 6]),
         Case(name: "4 on the left of 8", clean: [8, 8, 8], fault: [8, 8, 4]),

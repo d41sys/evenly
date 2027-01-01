@@ -64,12 +64,17 @@ struct Box {
     /// Whether no corner is rounded, give or take a pixel.
     var isSquare: Bool { max(corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight) < 2 }
 
-    /// Whether one side is square and the opposite one round: a part of a longer box, cut off by a
-    /// line across it.
-    var isCut: Bool {
+    /// Whether one end is square and the other round: a part of a longer bar, cut off by an upright line.
+    var isCutAcross: Bool {
         let left = max(corners.topLeft, corners.bottomLeft), right = max(corners.topRight, corners.bottomRight)
+        return min(left, right) < 2 && max(left, right) >= 6
+    }
+
+    /// Whether the top is square and the bottom round, or the other way round: a part of a taller
+    /// box, cut off by a level line, such as the bar at the top of a card.
+    var isCutDown: Bool {
         let top = max(corners.topLeft, corners.topRight), bottom = max(corners.bottomLeft, corners.bottomRight)
-        return min(left, right) < 2 && max(left, right) >= 6 || min(top, bottom) < 2 && max(top, bottom) >= 6
+        return min(top, bottom) < 2 && max(top, bottom) >= 6
     }
 
     /// Where it is, in points.
