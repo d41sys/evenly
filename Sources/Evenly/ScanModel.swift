@@ -66,8 +66,9 @@ final class ScanModel {
 
     func ignoreOrRestore(_ issue: Issue) {
         guard let scan else { return }
+        let title = scan.shots.first { $0.id == issue.marks[0].window }?.title
         store.change { file in
-            if issue.isIgnored { file.restore(issue.entries, of: appID) } else { file.ignore(issue.entries, of: appID) }
+            if issue.isIgnored { file.restore(issue.entries, of: appID) } else { file.ignore(issue.entries, of: appID, window: title) }
         }
         hovered = nil
         let changed = scan.ignoring(ignoring)
@@ -75,11 +76,22 @@ final class ScanModel {
         state = .done(changed)
     }
 
+    /// Why an ignored gap is meant; empty when nobody wrote it down.
+    func reason(of issue: Issue) -> String {
+        let entries = issue.entries
+        return ignoring.first { item in entries.contains(where: item.fits) }?.reason ?? ""
+    }
+
+    func explain(_ issue: Issue, _ reason: String) {
+        guard reason != self.reason(of: issue) else { return }
+        store.change { $0.explain(issue.entries, of: appID, reason) }
+    }
+
     /// How many places a press of the button on a row changes. It may be more than are in the row, as a
     /// gap that is half a point off is another row and the same to the list.
     func reach(of issue: Issue) -> Int {
         guard let scan else { return 0 }
-        let meant = Set(issue.entries.map(Ignored.init))
+        let meant = Set(issue.entries.map { Ignored($0) })
         return (issue.isIgnored ? scan.ignored : scan.certain + scan.suspected).flatMap(\.entries)
             .count { entry in meant.contains { $0.fits(entry) } }
     }

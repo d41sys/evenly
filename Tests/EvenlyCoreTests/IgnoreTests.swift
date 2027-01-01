@@ -48,6 +48,33 @@ struct IgnoreTests {
         #expect(file == IgnoreFile())
     }
 
+    @Test func theReasonStaysWithTheFault() throws {
+        var file = IgnoreFile()
+        file.ignore([entry(text: "Save"), entry(text: "Open")], of: "app", window: "Main")
+        file.explain([entry(text: "Save")], of: "app", " A control of the system ")
+        #expect(IgnoreFile(try file.encoded())?.apps["app"]?.map(\.reason) == ["A control of the system", nil])
+        file.ignore([entry(text: "Save")], of: "app")
+        #expect(file.apps["app"]?.map(\.reason) == ["A control of the system", nil])
+        file.explain([entry(text: "Save")], of: "app", "")
+        #expect(file.apps["app"]?.map(\.reason) == [nil, nil])
+    }
+
+    /// Only a box that is in the window, by its words, can say that its entry is not needed.
+    @Test func anEntryIsOutdatedOnlyWhereItsBoxIsSeen() {
+        func window(_ title: String, _ text: String, _ finding: Finding?) -> Comparison.Window {
+            let box = finding ?? self.finding(Sides(top: 6, bottom: 6, left: 6, right: nil))
+            let reading = Reading(inner: box.inner, outer: box.outer, gaps: box.gaps, finding: finding)
+            return Comparison.Window(picture: title, size: CGSize(width: 400, height: 200), scale: 2, boxes: [(reading, text)])
+        }
+        let known = finding(Sides(top: 4, bottom: 8, left: 4, right: nil))
+        let ignored = Ignored(entry(text: "Save"), window: "Main")
+        #expect(ignored.isOutdated(in: window("Main", "Save", nil)))
+        #expect(!ignored.isOutdated(in: window("Main", "Save", known)))
+        #expect(!ignored.isOutdated(in: window("Main", "Open", nil)))
+        #expect(!ignored.isOutdated(in: window("Other", "Save", nil)))
+        #expect(!Ignored(entry(), window: "Main").isOutdated(in: window("Main", "", nil)))
+    }
+
     @Test(arguments: ["", "{}", #"{"version":2,"apps":{}}"#, #"{"version":1,"apps":{"a":[{"width":70,"height":24,"measured":{}}]}}"#])
     func aBrokenFileIsRefused(text: String) {
         #expect(IgnoreFile(Data(text.utf8)) == nil)

@@ -8,14 +8,8 @@ struct CheckCommand {
         Usage: Evenly check [--scale <pixels per point>] [--all] [--json] [--against earlier.json]
                             [--ignore ignored.json] picture.png …
                Evenly check --app <name or process id> [--all] [--json] [--against earlier.json]
-                            [--ignore ignored.json]
+                            [--accepted accepted.json] [--ignore ignored.json]
         """
-
-    private struct Failure: Error {
-        let reason: String
-
-        init(_ reason: String) { self.reason = reason }
-    }
 
     /// Nil when the pictures say it themselves.
     private var scale: Double?
@@ -25,6 +19,7 @@ struct CheckCommand {
     private var app: String?
     private var earlier: String?
     private var ignored: String?
+    private var accepted: String?
     private var paths: [String] = []
     private var mistake: String?
 
@@ -56,6 +51,7 @@ struct CheckCommand {
             case "--app": app = try value()
             case "--against": earlier = try value()
             case "--ignore": ignored = try value()
+            case "--accepted": accepted = try value()
             case _ where parts.count == 2: throw Failure("\(argument) is no option of this command")
             case "--all": showsSuspects = true
             case "--json": isJSON = true
@@ -66,6 +62,9 @@ struct CheckCommand {
         guard !asksForHelp else { return }
         if app == nil, paths.isEmpty { throw Failure("Name a picture, or an app with --app") }
         if app != nil, !paths.isEmpty { throw Failure("Measure either an app or pictures") }
+        if earlier != nil, accepted != nil { throw Failure("Compare with either --against or --accepted") }
+        // The pages in the file are known by the titles of their windows, which a picture does not have.
+        if accepted != nil, app == nil { throw Failure("--accepted is for an app") }
         if app != nil, scale != nil { throw Failure("--scale is for pictures. The scale of an app is known") }
     }
 
@@ -80,17 +79,19 @@ struct CheckCommand {
         var live: Scan?
         var before: ScanFile?
         var ignoring: [Ignored] = []
+        var known: AcceptedFile?
         do {
             if let earlier { before = try read(earlier) }
             let list = try ignored.map(readIgnored)
+            known = try accepted.map(readAccepted)
             if let app {
-                let running = try runningApp(app)
-                ignoring = list?.apps[running.bundleIdentifier ?? running.localizedName ?? ""] ?? []
-                let (scan, isStill) = try await still(running, ignoring)
+                let running = try RunningApp(named: app)
+                ignoring = list?.apps[running.id] ?? []
+                let (scan, isStill) = try await running.scan(ignoring: ignoring)
                 shots = scan.shots
                 live = scan
                 if !isStill {
-                    complain("The boxes in \(running.localizedName ?? app) kept moving, so the gaps may be of a moment. Run this again")
+                    complain("The boxes in \(running.name) kept moving, so the gaps may be of a moment. Run this again")
                     status = 2
                 }
             } else {
@@ -98,7 +99,7 @@ struct CheckCommand {
                 ignoring = list?.apps.sorted { $0.key < $1.key }.flatMap(\.value) ?? []
             }
         } catch {
-            complain((error as? Failure)?.reason ?? error.localizedDescription)
+            complain(Failure.reason(of: error))
             return 2
         }
         for (index, path) in paths.enumerated() {
@@ -124,18 +125,13 @@ struct CheckCommand {
 
         guard !shots.isEmpty else { return 2 }
 
-        let isPlain = !isJSON && before == nil && app == nil && ignoring.isEmpty
+        let isPlain = !isJSON && before == nil && known == nil && app == nil && ignoring.isEmpty
         var scan: Scan
         if let live { scan = live } else { scan = await Scan(shots, ignoring: ignoring) }
         if !isPlain {
-            // The system prepares its text reader once for each new copy of a program.
-            let note = Task {
-                try await Task.sleep(for: .seconds(3))
-                complain("Reading the words in the picture. The first time after an install takes a few minutes.")
-            }
-            scan = await scan.withText(since: before)
-            note.cancel()
-            guard scan.hasWords || (before == nil && !isJSON && ignoring.isEmpty) else {
+            // What is out of date and what page it is are told by the words of every box.
+            scan = await scan.withTextAndNote(since: before, all: known != nil || !ignoring.isEmpty)
+            guard scan.hasWords || (before == nil && known == nil && !isJSON && ignoring.isEmpty) else {
                 complain("The words in the picture could not be read, so its boxes cannot be told apart. Run this again.")
                 return 2
             }
@@ -151,8 +147,13 @@ struct CheckCommand {
         }
         if scan.boxCount > 0 { complain("Checked \(scan.boxCount) \(scan.boxCount == 1 ? "box" : "boxes")") }
         let meant = scan.ignored.reduce(0) { $0 + $1.marks.count }
-        if meant > 0 { complain("\(meant) ignored") }
-        let isRight = if let comparison = scan.comparison { show(comparison, scan) } else { show(scan) }
+        if meant > 0 { complain("\(meant) ignored" + reasons(ignoring, scan)) }
+        let still = scan.ignored.flatMap(\.entries)
+        for item in ignoring where !still.contains(where: item.fits) {
+            guard let window = scan.windows.first(where: item.isOutdated) else { continue }
+            complain("“\(item.text ?? "")” \(item.width.short)×\(item.height.short) is ignored, and in \(name(window.picture)) it has no such gap now. If it was fixed, that entry may go")
+        }
+        let isRight = if let known { show(scan, known) } else if let comparison = scan.comparison { show(comparison, scan) } else { show(scan) }
         return isRight ? status : max(status, 1)
     }
 
@@ -175,6 +176,30 @@ struct CheckCommand {
             }
         }
         return scan.certain.isEmpty
+    }
+
+    /// Why gaps are ignored, as far as it was written down.
+    private func reasons(_ ignoring: [Ignored], _ scan: Scan) -> String {
+        let entries = scan.ignored.flatMap(\.entries)
+        let reasons = ignoring.filter { item in entries.contains(where: item.fits) }.compactMap(\.reason)
+        return reasons.isEmpty ? "" : ": " + Set(reasons).sorted().joined(separator: "; ")
+    }
+
+    /// Prints what is new or worse on the pages that were accepted, and what is wrong on others. True
+    /// when nothing is new.
+    private func show(_ scan: Scan, _ known: AcceptedFile) -> Bool {
+        let (new, told, unknown) = scan.judged(by: known)
+        if !isJSON {
+            for (word, issues) in [("new", new), ("not accepted yet", told)] {
+                for mark in issues.flatMap(\.marks) {
+                    let title = scan.shots.first { $0.id == mark.window }?.title ?? ""
+                    print("\(name(title)): \(word): \(line(ScanFile.Entry(mark.finding, text: mark.text)))")
+                }
+            }
+        }
+        for index in unknown { complain("\(name(scan.shots[index].title)): this page was never accepted, so nothing on it counts") }
+        complain("\(new.reduce(0) { $0 + $1.marks.count }) new")
+        return new.isEmpty
     }
 
     /// Prints what became of each earlier fault, and what is new. True when all of them are fixed and
@@ -217,73 +242,15 @@ struct CheckCommand {
         return file
     }
 
+    private func readAccepted(_ path: String) throws -> AcceptedFile {
+        guard let data = FileManager.default.contents(atPath: path) else { throw Failure("Cannot read \(path)") }
+        guard let file = AcceptedFile(data) else { throw Failure("\(path) was not made by this version of Evenly accept") }
+        return file
+    }
+
     private func readIgnored(_ path: String) throws -> IgnoreFile {
         guard let data = FileManager.default.contents(atPath: path) else { throw Failure("Cannot read \(path)") }
         guard let file = IgnoreFile(data) else { throw Failure("\(path) is no list of ignored gaps that Evenly can read") }
         return file
-    }
-
-    private func runningApp(_ name: String) throws -> NSRunningApplication {
-        guard !hasOwnPermission else { throw Failure("Run this command from a terminal") }
-        let running = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy != .prohibited && $0.processIdentifier != getpid()
-        }
-        let fitting = running.filter { app in
-            if let process = pid_t(name) { return app.processIdentifier == process }
-            return app.bundleIdentifier == name || app.localizedName?.caseInsensitiveCompare(name) == .orderedSame
-        }
-        guard let app = fitting.first else { throw Failure("No running app is called \(name)") }
-        guard fitting.count == 1 else {
-            let list = fitting.map { "\($0.processIdentifier)" }.joined(separator: ", ")
-            throw Failure("\(fitting.count) running apps are called \(name). Use one of these process ids: \(list)")
-        }
-        return app
-    }
-
-    /// The windows as they are once two scans in a row measure the same, as an app that was just opened
-    /// may still move its boxes, or have no window yet. False when they went on for three seconds.
-    private func still(_ app: NSRunningApplication, _ ignoring: [Ignored]) async throws -> (Scan, Bool) {
-        guard CGPreflightScreenCaptureAccess() else {
-            throw Failure("Screen recording is off for the app that runs this command. "
-                + "Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen that app.")
-        }
-        let end = ContinuousClock.now + .seconds(3)
-        var last = await scan(app, ignoring)
-        repeat {
-            try await Task.sleep(for: .milliseconds(150))
-            let next = await scan(app, ignoring)
-            if let before = try? last.get(), let now = try? next.get(), now.measures(sameAs: before) { return (now, true) }
-            last = next
-        } while ContinuousClock.now < end
-        return (try last.get(), false)
-    }
-
-    /// A window may close while its picture is taken.
-    private func scan(_ app: NSRunningApplication, _ ignoring: [Ignored]) async -> Result<Scan, any Error> {
-        do {
-            return .success(await Scan(try await windows(of: app), ignoring: ignoring))
-        } catch {
-            return .failure(error)
-        }
-    }
-
-    private func windows(of app: NSRunningApplication) async throws -> [WindowShot] {
-        let shots = try await WindowCapture.shots(of: app.processIdentifier)
-        guard !shots.isEmpty else { throw Failure("\(app.localizedName ?? "The app") has no window on the screen") }
-        return shots
-    }
-
-    /// Whether macOS asks for Evenly's permission and not for that of the program that runs this, as
-    /// when it was opened as an app. Whoever did so could read windows it may not see itself.
-    private var hasOwnPermission: Bool {
-        typealias Responsible = @convention(c) (pid_t) -> pid_t
-        // No header has it, and without it only the plain way of opening an app is seen.
-        guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
-        else { return getppid() == 1 }
-        return unsafeBitCast(found, to: Responsible.self)(getpid()) == getpid()
-    }
-
-    private func complain(_ text: String) {
-        FileHandle.standardError.write(Data("\(text)\n".utf8))
     }
 }

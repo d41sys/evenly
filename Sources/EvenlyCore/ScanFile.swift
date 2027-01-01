@@ -29,7 +29,7 @@ public struct ScanFile: Codable, Sendable {
         public struct Place: Codable, Sendable {
             var x: Double, y: Double, width: Double, height: Double
 
-            init(_ rect: CGRect) {
+            public init(_ rect: CGRect) {
                 (x, y, width, height) = (rect.minX, rect.minY, rect.width, rect.height)
             }
 

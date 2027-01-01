@@ -29,10 +29,10 @@ public struct Comparison: Sendable {
     }
 
     public struct Window: Sendable {
-        let picture: String
+        public let picture: String
         let size: CGSize
         let scale: Double
-        let boxes: [(reading: Reading, text: String)]
+        public let boxes: [(reading: Reading, text: String)]
 
         public init(picture: String, size: CGSize, scale: Double, boxes: [(reading: Reading, text: String)]) {
             self.picture = picture

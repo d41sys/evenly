@@ -37,7 +37,7 @@ struct ScanTests {
 
     /// The entries of a scan with only the first field uneven.
     private func save() async throws -> [Ignored] {
-        try await scan((3, 6)).file.pictures[0].findings.map(Ignored.init)
+        try await scan((3, 6)).file.pictures[0].findings.map { Ignored($0) }
     }
 
     @Test func aFixIsProvenOnlyWhenAllIsEven() async throws {
@@ -58,6 +58,29 @@ struct ScanTests {
         #expect(now.certain.map(\.title) == ["Open", "Save"])
         #expect(now.certain.map(\.isNew) == [true, false])
         #expect(now.comparison?.isProven(suspects: false, now) == false)
+    }
+
+    @Test func theHookKeepsAnAgentOnlyForWhatIsNew() async throws {
+        func outcome(_ tops: (Double, Double), _ accepted: AcceptedFile?, ignoring: [Ignored] = []) async throws -> (blocked: String?, passed: String?) {
+            let scan = try await scan(tops, ignoring: ignoring)
+            switch HookCommand.judge(scan, accepted, "App") {
+            case .block(let message, _): return (message, nil)
+            case .pass(let message), .unmeasured(let message): return (nil, message)
+            }
+        }
+        let all = try await outcome((3, 3), nil)
+        #expect(all.blocked?.contains("2 uneven gaps") == true && all.blocked?.contains("“Save”") == true)
+        #expect(try await outcome((6, 6), nil).passed?.contains("“Main” (2 boxes) in App: no uneven gaps.") == true)
+        #expect(try await outcome((3, 6), nil, ignoring: try await save()).passed?.contains("1 gap is ignored") == true)
+
+        let page = try await scan((3, 6))
+        var accepted = AcceptedFile()
+        accepted.accept(page.file.pictures[0], page.windows[0])
+        #expect(try await outcome((3, 6), accepted).passed?.contains("no new uneven gaps") == true)
+        let new = try await outcome((3, 3), accepted)
+        #expect(new.blocked?.contains("1 new uneven gap.") == true)
+        #expect(new.blocked?.contains("“Open”") == true && new.blocked?.contains("“Save”") == false)
+        #expect(try await outcome((3, 3), AcceptedFile()).passed?.contains("never accepted, so 2 uneven gaps") == true)
     }
 
     @Test func anIgnoredGapIsCountedApart() async throws {

@@ -24,6 +24,23 @@ nonisolated struct Issue: Identifiable, Sendable {
             ?? "Box \(finding.inner.width.short)×\(finding.inner.height.short)"
     }
 
+    /// What it is and where, for an agent: in one window, or anywhere.
+    func lines(in window: CGWindowID?) -> [String] {
+        let marks = marks.filter { window == nil || $0.window == window }
+        let doubt = finding.isCertain ? "" : " (suspect, may be on purpose)"
+        return ["\(id). \(text.map(Self.quoted) ?? title)\(doubt): \(finding.measured). \(finding.advice)."]
+            + marks.prefix(5).map { mark in
+                let name = mark.text.isEmpty ? "" : "\(Self.quoted(mark.text)), "
+                return "   - \(name)\(mark.finding.place), inside a box \(mark.finding.outer.width.short)×\(mark.finding.outer.height.short)"
+            }
+            + (marks.count > 5 ? ["   - and \(marks.count - 5) more like it"] : [])
+    }
+
+    private static func quoted(_ text: String) -> String {
+        // Words beside a box have their quotes already. Those from the screen have none, as in `asLabel`.
+        text.contains("“") ? text : "“\(text)”"
+    }
+
     static func grouped(_ marks: [Mark], from first: Int = 1) -> [Issue] {
         var issues: [Issue] = []
         for mark in marks {
