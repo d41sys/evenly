@@ -38,6 +38,8 @@ public struct Sides<Value: Sendable>: Sendable {
     }
 }
 
+extension Sides: Equatable where Value: Equatable {}
+
 /// The radius of each corner of a box, in pixels.
 public struct Corners: Sendable {
     public var topLeft: Double, topRight: Double, bottomLeft: Double, bottomRight: Double

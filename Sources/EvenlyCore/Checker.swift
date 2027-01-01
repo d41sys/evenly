@@ -56,6 +56,20 @@ public struct Checker {
         return inFrames + children.sorted { $0.key < $1.key }.flatMap { Rows(map: map, frame: boxes[$0.key], boxes: $0.value).readings() }
     }
 
+    /// Every box there is, the largest first, with the gaps of its reading where it has one.
+    public func spots(_ readings: [Reading]) -> [Spot] {
+        let measured = Dictionary(readings.filter { $0.next == nil }.map { ($0.inner, $0.gaps) }, uniquingKeysWith: { first, _ in first })
+        let picture = CGRect(x: 0, y: 0, width: Double(map.width) / map.scale, height: Double(map.height) / map.scale)
+        let frames = boxes.indices.map { index in boxes[..<index].lastIndex { $0.holds(boxes[index]) } }
+        let inFrame = Dictionary(grouping: boxes.indices, by: { frames[$0] })
+        return boxes.indices.compactMap { index in
+            let others = inFrame[frames[index], default: []].filter { $0 != index }.map { rect(boxes[$0]) }, box = rect(boxes[index])
+            // The page itself is no box on it.
+            if box.width >= picture.width - 2, box.height >= picture.height - 2 { return nil }
+            return Spot(box, in: frames[index].map { rect(boxes[$0]) } ?? picture, beside: others, measured: measured[box])
+        }
+    }
+
     private func reading(of box: Box, in frame: Box) -> Reading? {
         var gaps = Sides<Double?>(top: nil, bottom: nil, left: nil, right: nil)
         for side in Side.allCases {

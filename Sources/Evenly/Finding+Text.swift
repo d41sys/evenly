@@ -17,6 +17,11 @@ nonisolated extension Finding {
         }
     }
 
+    /// Whether a place in the window is on the box, or on the next one when the gap between the two is off.
+    func covers(_ place: CGPoint) -> Bool {
+        inner.contains(place) || next?.contains(place) == true
+    }
+
     var advice: String {
         switch fault {
         case .gap(let even): "Should be \(even.short) on each side"

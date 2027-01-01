@@ -6,6 +6,7 @@ struct ResultsView: View {
     private static let mostRows = 6.5
 
     let model: ScanModel
+    let onMeasure: () -> Void
     let onClose: () -> Void
     let onSize: (CGSize) -> Void
 
@@ -37,6 +38,12 @@ struct ResultsView: View {
                 }
             }
             Spacer(minLength: 0)
+            if model.isMeasured {
+                Button("Measure Again", systemImage: "arrow.clockwise", action: onMeasure)
+                    .buttonStyle(IconButtonStyle())
+                    .disabled(!model.canMeasureAgain)
+                    .help("Measure again and see what was fixed (⌃⌥L)")
+            }
             Button("Close", systemImage: "xmark", action: onClose)
                 .buttonStyle(IconButtonStyle())
                 .help("Close (Esc)")
@@ -46,6 +53,7 @@ struct ResultsView: View {
 
     private var headline: String {
         guard let scan = model.scan else { return "Evenly" }
+        if model.isMeasuring { return "Measuring…" }
         if scan.boxCount == 0 { return "Nothing to measure" }
         let count = scan.certain.reduce(0) { $0 + $1.marks.count }
         return count == 0 ? "No uneven gaps" : "\(count) uneven \(count == 1 ? "gap" : "gaps")"
@@ -67,6 +75,7 @@ struct ResultsView: View {
         if !model.faults.isEmpty {
             CopyButton(title: "Copy for Agent") { Report(model: model, scan: scan, issues: model.faults).copy() }
         }
+        if scan.hasBoxes { message(nil, detail: "Hold ⌥ and point at a box to see its gaps.").font(.callout) }
     }
 
     @ViewBuilder

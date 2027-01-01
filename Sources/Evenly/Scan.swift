@@ -19,14 +19,17 @@ nonisolated struct Scan: Sendable {
 
     /// What was measured in each shot.
     private var seen: [[Seen]]
+    /// Every box of each shot, the largest first.
+    private let spots: [[Spot]]
     private var ignoring: [Ignored]
 
     @concurrent
     init(_ shots: [WindowShot], ignoring: [Ignored] = []) async {
-        var seen: [[Seen]] = []
+        var seen: [[Seen]] = [], spots: [[Spot]] = []
         for (index, shot) in shots.enumerated() {
-            let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init)
-            seen.append((checker?.readings() ?? []).compactMap { reading in
+            let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init), readings = checker?.readings() ?? []
+            spots.append(checker?.spots(readings) ?? [])
+            seen.append(readings.compactMap { reading in
                 let onScreen = reading.inner.offsetBy(dx: shot.frame.minX, dy: shot.frame.minY)
                 let isCovered = shots[..<index].contains { $0.frame.contains(onScreen) }
                 return isCovered ? nil : Seen(window: shot.id, reading: reading)
@@ -36,7 +39,17 @@ nonisolated struct Scan: Sendable {
         self.ignoring = ignoring
         boxCounts = seen.map { Set($0.map(\.reading.inner)).count }
         self.seen = seen
+        self.spots = spots
         group()
+    }
+
+    /// Whether there is any box to ask about, also one that is near nothing.
+    var hasBoxes: Bool { spots.contains { !$0.isEmpty } }
+
+    /// The smallest box at a place in a window.
+    func spot(at place: CGPoint, in window: CGWindowID) -> Spot? {
+        guard let index = shots.firstIndex(where: { $0.id == window }) else { return nil }
+        return spots[index].last { $0.box.contains(place) }
     }
 
     /// Every box of each shot, with its words.

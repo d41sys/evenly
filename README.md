@@ -2,6 +2,8 @@
 
 Evenly finds uneven gaps in the windows of any Mac app. Press ⌃⌥L: it measures the window in front of you from its pixels, marks each box that does not sit evenly in the box around it, and lists the gaps.
 
+While the list is open, hold ⌥ and point at any box to see how far it is from the boxes beside it and from its frame. Point at a mark to find its row, or at a row to find its mark. Press ⌃⌥L again, or the button at the top of the list, to measure again: it says what was fixed and what is new.
+
 "Copy for Agent" copies the list and the path of a marked picture, for a coding agent to fix.
 
 ## What it finds

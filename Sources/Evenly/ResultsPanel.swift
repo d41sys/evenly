@@ -6,7 +6,7 @@ import SwiftUI
 final class ResultsPanel: NSPanel {
     private let onClose: () -> Void
 
-    init(model: ScanModel, onClose: @escaping () -> Void) {
+    init(model: ScanModel, onMeasure: @escaping () -> Void, onClose: @escaping () -> Void) {
         self.onClose = onClose
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: ResultsView.width, height: 100),
@@ -23,7 +23,7 @@ final class ResultsPanel: NSPanel {
         isReleasedWhenClosed = false
         title = "Evenly"
         contentView = NSHostingView(rootView: ResultsView(
-            model: model, onClose: onClose, onSize: { [weak self] in self?.fit($0) }))
+            model: model, onMeasure: onMeasure, onClose: onClose, onSize: { [weak self] in self?.fit($0) }))
     }
 
     override var canBecomeKey: Bool { true }

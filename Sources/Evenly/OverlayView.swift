@@ -9,7 +9,7 @@ struct OverlayView: View {
         MarksView(
             issues: model.issues,
             frames: model.frames.mapValues { $0.offsetBy(dx: -origin.x, dy: -origin.y) },
-            hovered: model.hovered)
+            hovered: model.hovered, asked: model.asked)
         .ignoresSafeArea()
     }
 }
