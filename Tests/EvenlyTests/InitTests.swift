@@ -78,7 +78,7 @@ struct InitTests {
     @Test func anEmptyFolderIsEmptyAgain() throws {
         try inFolder { root, command in
             try command.add("App")
-            #expect(text("AGENTS.md", root)?.contains("Evenly accept") == true)
+            #expect(text("AGENTS.md", root)?.contains("evenly accept") == true)
             try command.remove()
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.path(percentEncoded: false)).isEmpty)
         }

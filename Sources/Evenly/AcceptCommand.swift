@@ -1,10 +1,10 @@
 import EvenlyCore
 import Foundation
 
-/// `Evenly accept`: takes the page that is in sight as it is, so that only new faults on it count.
+/// `evenly accept`: takes the page that is in sight as it is, so that only new faults on it count.
 struct AcceptCommand {
     static let usage = """
-        Usage: Evenly accept [--app <name or process id>]
+        Usage: evenly accept [--app <name or process id>]
                Takes the page in sight as it is, into .evenly/accepted.json. Run it once for each page.
         """
 

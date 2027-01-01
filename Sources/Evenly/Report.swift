@@ -66,7 +66,7 @@ struct Report {
         let words = [program, "check", "--app", model.appID, "--against", file.path(percentEncoded: false)]
             + (model.ignoring.isEmpty ? [] : ["--ignore", IgnoreStore.file.path(percentEncoded: false)])
             + (listed.contains { !$0.finding.isCertain } ? ["--all"] : [])
-        return words.map { "'" + $0.replacing("'", with: "'\\''") + "'" }.joined(separator: " ")
+        return words.map(\.inShell).joined(separator: " ")
     }
 
     private static let folder = URL.temporaryDirectory.appending(path: "Evenly")
@@ -120,5 +120,13 @@ struct Report {
         guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return nil }
         let file = Self.folder.appending(path: "\(name).png")
         return (try? data.write(to: file)) == nil ? nil : file
+    }
+}
+
+extension String {
+    /// As one word of a shell command.
+    var inShell: String {
+        let isPlain = !isEmpty && allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "/._-+:@".contains($0)) }
+        return isPlain ? self : "'" + replacing("'", with: "'\\''") + "'"
     }
 }
