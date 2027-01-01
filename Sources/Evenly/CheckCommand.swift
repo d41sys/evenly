@@ -1,13 +1,13 @@
 import AppKit
 import EvenlyCore
 
-/// `Evenly check`: the same check on saved pictures or on a running app. Ends with 1 when there is a
+/// `evenly check`: the same check on saved pictures or on a running app. Ends with 1 when there is a
 /// fault, so a script can stop on it, and with 2 when something could not be measured.
 struct CheckCommand {
     private static let usage = """
-        Usage: Evenly check [--scale <pixels per point>] [--all] [--json] [--against earlier.json]
+        Usage: evenly check [--scale <pixels per point>] [--all] [--json] [--against earlier.json]
                             [--ignore ignored.json] picture.png …
-               Evenly check --app <name or process id> [--all] [--json] [--against earlier.json]
+               evenly check --app <name or process id> [--all] [--json] [--against earlier.json]
                             [--accepted accepted.json] [--ignore ignored.json]
         """
 
@@ -250,13 +250,13 @@ struct CheckCommand {
 
     private func read(_ path: String) throws -> ScanFile {
         guard let data = FileManager.default.contents(atPath: path) else { throw Failure("Cannot read \(path)") }
-        guard let file = ScanFile(data) else { throw Failure("\(path) was not made by this version of Evenly check --json") }
+        guard let file = ScanFile(data) else { throw Failure("\(path) was not made by this version of evenly check --json") }
         return file
     }
 
     private func readAccepted(_ path: String) throws -> AcceptedFile {
         guard let data = FileManager.default.contents(atPath: path) else { throw Failure("Cannot read \(path)") }
-        guard let file = AcceptedFile(data) else { throw Failure("\(path) was not made by this version of Evenly accept") }
+        guard let file = AcceptedFile(data) else { throw Failure("\(path) was not made by this version of evenly accept") }
         return file
     }
 

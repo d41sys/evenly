@@ -1,13 +1,13 @@
 import EvenlyCore
 import Foundation
 
-/// `Evenly init`: makes Claude Code run `Evenly hook` in a project each time an agent is about to stop, and
+/// `evenly init`: makes Claude Code run `evenly hook` in a project each time an agent is about to stop, and
 /// tells agents about it. What the files had stays.
 struct InitCommand {
     static let usage = """
-        Usage: Evenly init --app <name or bundle identifier>
+        Usage: evenly init --app <name or bundle identifier>
                Checks the gaps of the app each time an agent in this folder stops.
-               Evenly init --remove
+               evenly init --remove
         """
 
     let arguments: [String]
@@ -32,7 +32,7 @@ struct InitCommand {
         print("""
             Evenly checks the gaps each time an agent in this folder stops after a change of the interface.
             Added to .claude/settings.json, .evenly/config.json and \(guide.lastPathComponent). Start the agent again to load it.
-            To take the pages as they are now, open each one and run: Evenly accept
+            To take the pages as they are now, open each one and run: \(CommandLine.arguments[0].inShell) accept
             """)
         let note = Task {
             try await Task.sleep(for: .seconds(3))
@@ -180,7 +180,7 @@ struct InitCommand {
         - Leave it open on the page you changed. Only the page in sight is measured.
         - Fix the component, not each place where it is used.
 
-        Only the person decides that a gap is meant. Do not run `Evenly accept`, and do not change `.evenly` or the list of ignored gaps.
+        Only the person decides that a gap is meant. Do not run `evenly accept`, and do not change `.evenly` or the list of ignored gaps.
         \(end)
 
         """
