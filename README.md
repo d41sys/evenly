@@ -60,6 +60,7 @@ To start with an app that has uneven gaps already, open each page and run `Evenl
 | `app` | The app to measure, by its name or its bundle identifier |
 | `files` | Which files draw the interface, such as `["Sources/App/*.swift"]`. A star stands for any path. Without it, every Swift, web, Dart, QML and Rust interface file that is not a test |
 | `build` | `false` for an app that shows a change without a build, as with hot reload. Evenly then cannot tell an old app from a new one |
+| `steps` | The gaps that your design uses, in points, such as `[4, 8, 12, 16]`. An even gap between a box and its frame that is none of them is a suspect: it is printed by `check --all` and named in the message to you, and keeps no agent. A gap is right with the line of the frame or without it, so with 8 and a line of 1, 9 is right too. Gaps over 16 and gaps between boxes of a row are not checked |
 
 ## Command line
 

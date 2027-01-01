@@ -35,6 +35,27 @@ struct ComparisonTests {
         #expect(result.past.map(\.fate) == [.fixed] && result.new.isEmpty)
     }
 
+    @Test func anEvenGapIsFixedOnceItIsAStep() {
+        func box(_ gap: Double, _ fault: Finding.Fault?) -> (reading: Reading, text: String) {
+            let inner = CGRect(x: 40 + gap, y: 40 + gap, width: 70, height: 24), outer = CGRect(x: 40, y: 40, width: 240, height: 24 + 2 * gap)
+            let gaps = Sides<Double?>(top: gap, bottom: gap, left: gap, right: nil)
+            return (Reading(inner: inner, outer: outer, gaps: gaps, finding: fault.map {
+                Finding(fault: $0, isCertain: false, inner: inner, outer: outer, gaps: gaps)
+            }), "Save")
+        }
+        let off = box(7, .step(nearest: 8))
+        #expect(compare([off], [box(8, nil)]).past.map(\.fate) == [.fixed])
+        #expect(compare([off], [box(6, .step(nearest: 4))]).past.map(\.fate) == [.stillThere])
+        // A corner is told first, and then nobody looked at the step.
+        let corner = box(7, .corner(inner: 2, outer: 12, wanted: 5))
+        #expect(compare([off], [corner]).past.map(\.fate) == [.notSeen])
+        #expect(compare([corner], [off]).new.isEmpty)
+        // The same gap is not fixed because nothing is said of it.
+        #expect(compare([off], [box(7, nil)]).past.map(\.fate) == [.notSeen])
+        // An uneven gap was made even, and is no step.
+        #expect(compare([self.box(Sides(top: 4, bottom: 10, left: 7, right: nil), x: 47, y: 47, text: "Save")], [off]).new.count == 1)
+    }
+
     @Test func aBoxThatIsUnevenInAnotherWayIsStillThere() {
         let other = Sides<Double?>(top: 5, bottom: 7, left: 5, right: nil)
         let result = compare([box(uneven)], [box(other, x: 45, y: 45)])

@@ -5,7 +5,7 @@ nonisolated extension Finding {
     /// The gap on each side the box is near, such as "Top 4 · Bottom 8 · Left 4".
     var measured: String {
         switch fault {
-        case .gap:
+        case .gap, .step:
             let sides: [(String, Double?)] = [
                 ("Top", gaps.top), ("Bottom", gaps.bottom), ("Left", gaps.left), ("Right", gaps.right),
             ]
@@ -27,6 +27,7 @@ nonisolated extension Finding {
         case .gap(let even): "Should be \(even.short) on each side"
         case .corner(_, _, let wanted): "Inner radius should be \(wanted.rounded().short)"
         case .spacing(_, let others): "Should be \(others.short) like the others"
+        case .step(let nearest): "None of the steps of the project. The nearest is \(nearest.short)"
         }
     }
 

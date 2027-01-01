@@ -63,8 +63,13 @@ public struct Comparison: Sendable {
                 var fate = box.map { Self.fate(of: entry, now: boxes[$0].reading) } ?? .notSeen
                 // With fewer pixels a small fault cannot be seen, which does not make it even.
                 if fate == .fixed, let partner, windows[partner].scale != picture.scale { fate = .notSeen }
-                // A corner is looked at only when the gaps are even, so this one is not new either.
-                let wasHidden = fate == .fixed && entry.evenGap != nil
+                // A corner is looked at only when the gaps are even, and a step only when the corner is right,
+                // so this one is not new either. Gaps that were made even are, when they are no step.
+                let wasHidden = switch box.flatMap({ boxes[$0].reading.finding?.fault }) {
+                case .corner: fate == .fixed && entry.evenGap != nil
+                case .step: fate == .fixed && entry.corner != nil
+                default: false
+                }
                 if fate == .stillThere || wasHidden, let place { known.insert(place) }
                 past.append(Past(picture: picture.picture, entry: entry, fate: fate, now: fate == .notSeen ? nil : place))
             }
@@ -82,12 +87,17 @@ public struct Comparison: Sendable {
         case .gap where entry.evenGap != nil: return .stillThere
         case .corner where entry.corner != nil: return .stillThere
         case .spacing: return .stillThere
+        case .step where entry.nearestStep != nil: return .stillThere
+        // A corner that is off hides what the gap is like.
+        case .corner where entry.nearestStep != nil: return .notSeen
         // Uneven gaps hide what the corner is like.
         case .gap: return .notSeen
         // The gaps of a row are read only when they agree, or when one of them does not.
         case nil where entry.spacing != nil: return .fixed
         default:
             let sides = Side.allCases.filter { entry.gaps[$0.rawValue] != nil }
+            // The same gap is no step now either. The edge of its frame is only not as sharp.
+            if entry.nearestStep != nil, sides.allSatisfy({ abs((now.gaps[$0] ?? .infinity) - entry.gaps[$0.rawValue]!) <= 0.25 }) { return .notSeen }
             // The check never finds a fault with fewer than two sides.
             return sides.count >= 2 && sides.allSatisfy { now.gaps[$0] != nil } ? .fixed : .notSeen
         }

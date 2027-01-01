@@ -11,7 +11,7 @@ struct ScanTests {
         TextReader.Line(text: text, frame: CGRect(x: 60, y: y - 6, width: 30, height: 12))
     })
 
-    private func scan(_ tops: (Double, Double), ignoring: [Ignored] = [], since earlier: ScanFile? = nil, named: Bool = true) async throws -> Scan {
+    private func scan(_ tops: (Double, Double), ignoring: [Ignored] = [], since earlier: ScanFile? = nil, named: Bool = true, steps: [Double] = []) async throws -> Scan {
         let size = CGSize(width: 400, height: 200)
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(
@@ -31,7 +31,7 @@ struct ScanTests {
         }
         let shot = WindowShot(
             id: 1, title: "Main", frame: CGRect(origin: .zero, size: size), image: try #require(context.makeImage()), scale: 2)
-        let scan = await Scan([shot], ignoring: ignoring)
+        let scan = await Scan([shot], ignoring: ignoring, steps: steps)
         return named ? scan.named(by: [0: Self.words], since: earlier) : scan
     }
 
@@ -113,6 +113,17 @@ struct ScanTests {
         #expect(new.blocked?.contains("1 new uneven gap.") == true)
         #expect(new.blocked?.contains("“Open”") == true && new.blocked?.contains("“Save”") == false)
         #expect(try await outcome((3, 3), AcceptedFile()).passed?.contains("never accepted, so 2 uneven gaps") == true)
+    }
+
+    /// The project says which gaps it uses. One that it does not use is told to the person and keeps no agent.
+    @Test func aGapThatIsNoStepKeepsNoAgent() async throws {
+        guard case .pass(let message) = HookCommand.judge(try await scan((6, 6), steps: [4, 8]), nil, "App") else {
+            Issue.record("The agent was kept")
+            return
+        }
+        #expect(message.contains("no uneven gaps. 2 even gaps are none of the steps of the project: Save (Top 6 · Bottom 6 · Left 6)."))
+        guard case .pass(let right) = HookCommand.judge(try await scan((6, 6), steps: [6]), nil, "App") else { return }
+        #expect(!right.contains("steps"))
     }
 
     @Test func anIgnoredGapIsCountedApart() async throws {

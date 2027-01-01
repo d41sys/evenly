@@ -58,6 +58,8 @@ public struct AcceptedFile: Codable, Sendable {
             if let same = new.sorted().first(where: { box in
                 let (reading, text) = window.boxes[box]
                 guard let finding = reading.finding, known.fits(ScanFile.Entry(finding)) else { return false }
+                // Pages are accepted without the steps, so this one was even then.
+                if case .step = finding.fault { return false }
                 let was = item.entry.inner.rect
                 return (item.entry.text ?? "").wordsOnly == text.wordsOnly
                     || max(abs(was.midX - reading.inner.midX), abs(was.midY - reading.inner.midY)) <= 16
@@ -120,6 +122,7 @@ private extension Finding {
             return (near.max() ?? 0) - (near.min() ?? 0)
         case .corner(let inner, _, let wanted): return abs(inner - wanted)
         case .spacing(let gap, let others): return abs(gap - others)
+        case .step(let nearest): return abs((Side.allCases.compactMap { gaps[$0] }.min() ?? nearest) - nearest)
         }
     }
 }

@@ -19,6 +19,8 @@ struct RunningApp {
     /// What its ignored gaps are listed by.
     var id: String { app.bundleIdentifier ?? app.localizedName ?? "" }
 
+    func isCalled(_ name: String) -> Bool { app.bundleIdentifier == name || app.localizedName?.caseInsensitiveCompare(name) == .orderedSame }
+
     /// Finds it by its name, its bundle identifier or its process id.
     init(named name: String) throws {
         guard !Self.hasOwnPermission else { throw Failure("Run this command from a terminal") }
@@ -50,16 +52,16 @@ struct RunningApp {
 
     /// The windows as they are once two scans in a row measure the same, as an app that was just opened
     /// may still move its boxes, or have no window yet. False when they went on for three seconds.
-    func scan(ignoring: [Ignored]) async throws -> (Scan, isStill: Bool) {
+    func scan(ignoring: [Ignored], steps: [Double] = []) async throws -> (Scan, isStill: Bool) {
         guard CGPreflightScreenCaptureAccess() else {
             throw Failure("Screen recording is off for the app that runs this command. "
                 + "Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen that app.")
         }
         let end = ContinuousClock.now + .seconds(3)
-        var last = await scanOnce(ignoring)
+        var last = await scanOnce(ignoring, steps)
         repeat {
             try await Task.sleep(for: .milliseconds(150))
-            let next = await scanOnce(ignoring)
+            let next = await scanOnce(ignoring, steps)
             if let before = try? last.get(), let now = try? next.get(), now.measures(sameAs: before) { return (now, true) }
             last = next
         } while ContinuousClock.now < end
@@ -67,7 +69,7 @@ struct RunningApp {
     }
 
     /// A window may close while its picture is taken.
-    private func scanOnce(_ ignoring: [Ignored]) async -> Result<Scan, any Error> {
+    private func scanOnce(_ ignoring: [Ignored], _ steps: [Double]) async -> Result<Scan, any Error> {
         do {
             let process = app.processIdentifier
             guard let shots = try await Again.within(.seconds(10), { try await WindowCapture.shots(of: process) }) else {
@@ -75,7 +77,7 @@ struct RunningApp {
                 throw Failure("macOS gave no picture of its window. Run this again")
             }
             guard !shots.isEmpty else { throw Failure("\(name) has no window on the screen") }
-            return .success(await Scan(shots, ignoring: ignoring))
+            return .success(await Scan(shots, ignoring: ignoring, steps: steps))
         } catch {
             // The permission is on, as that was looked at first.
             if (error as? SCStreamError)?.code == .userDeclined {

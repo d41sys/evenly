@@ -80,14 +80,24 @@ struct CheckCommand {
         var before: ScanFile?
         var ignoring: [Ignored] = []
         var known: AcceptedFile?
+        var steps: [Double] = []
         do {
             if let earlier { before = try read(earlier) }
             let list = try ignored.map(readIgnored)
             known = try accepted.map(readAccepted)
+            // An earlier scan is compared by the steps it was made with.
+            var project: Project?
+            if before == nil {
+                do { project = try Project(at: URL(filePath: FileManager.default.currentDirectoryPath)) } catch {
+                    complain("\(Failure.reason(of: error)), so no steps count")
+                }
+            }
+            steps = before.map { $0.steps ?? [] } ?? project?.config.steps ?? []
             if let app {
                 let running = try RunningApp(named: app)
+                if let project, !running.isCalled(project.config.app) { steps = [] }
                 ignoring = list?.apps[running.id] ?? []
-                let (scan, isStill) = try await running.scan(ignoring: ignoring)
+                let (scan, isStill) = try await running.scan(ignoring: ignoring, steps: steps)
                 shots = scan.shots
                 live = scan
                 if !isStill {
@@ -127,7 +137,7 @@ struct CheckCommand {
 
         let isPlain = !isJSON && before == nil && known == nil && app == nil && ignoring.isEmpty
         var scan: Scan
-        if let live { scan = live } else { scan = await Scan(shots, ignoring: ignoring) }
+        if let live { scan = live } else { scan = await Scan(shots, ignoring: ignoring, steps: steps) }
         if !isPlain {
             // What is out of date and what page it is are told by the words of every box.
             scan = await scan.withTextAndNote(since: before, all: known != nil || !ignoring.isEmpty)
@@ -175,6 +185,8 @@ struct CheckCommand {
                 }
             }
         }
+        let off = scan.offSteps.reduce(0) { $0 + $1.marks.count }
+        if off > 0, !showsSuspects, !isJSON { complain("\(off) even \(off == 1 ? "gap is" : "gaps are") none of the steps of the project. Add --all to see \(off == 1 ? "it" : "them")") }
         return scan.certain.isEmpty
     }
 
