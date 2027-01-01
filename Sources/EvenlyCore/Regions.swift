@@ -133,4 +133,74 @@ struct Regions {
         self.labels = labels
         self.areas = areas
     }
+
+    struct Hole {
+        var area: Area
+        /// How far each row starts in from the left and from the right.
+        var left: [Int], right: [Int]
+    }
+
+    /// What an area goes all the way around, whatever is in it, when it is no smaller than `least`.
+    func holes(in label: Int, width: Int, least: Int) -> [Hole] {
+        struct Run { var y: Int, from: Int, to: Int }
+        let area = areas[label]
+        var runs: [Run] = [], parent: [Int] = []
+        func root(_ of: Int) -> Int {
+            var node = of
+            while parent[node] != node { parent[node] = parent[parent[node]]; node = parent[node] }
+            return node
+        }
+        // The first is everything outside the area.
+        runs.append(Run(y: -1, from: 0, to: 0))
+        parent.append(0)
+        var above = 0..<0
+        labels.withUnsafeBufferPointer { labels in
+            for y in area.minY...area.maxY {
+                let row = y * width, first = runs.count
+                var x = area.minX, next = above.lowerBound
+                while x <= area.maxX {
+                    guard labels[row + x] != label else { x += 1; continue }
+                    let from = x
+                    while x <= area.maxX, labels[row + x] != label { x += 1 }
+                    let run = runs.count
+                    runs.append(Run(y: y, from: from, to: x - 1))
+                    parent.append(run)
+                    func join(_ other: Int) {
+                        let a = root(run), b = root(other)
+                        if a != b { parent[max(a, b)] = min(a, b) }
+                    }
+                    if y == area.minY || y == area.maxY || from == area.minX || x > area.maxX { join(0) }
+                    // Pixels that touch at a corner belong together, as those of the area do not.
+                    while next < above.upperBound, runs[next].to < from - 1 { next += 1 }
+                    var other = next
+                    while other < above.upperBound, runs[other].from <= x { join(other); other += 1 }
+                }
+                above = first..<runs.count
+            }
+        }
+        var bounds: [Int: Area] = [:]
+        for run in runs.indices.dropFirst() {
+            let root = root(run), at = runs[run]
+            guard root != 0 else { continue }
+            var box = bounds[root] ?? Area(minX: at.from, minY: at.y, maxX: at.to, maxY: at.y)
+            box.minX = min(box.minX, at.from)
+            box.maxX = max(box.maxX, at.to)
+            box.maxY = at.y
+            bounds[root] = box
+        }
+        bounds = bounds.filter { $0.value.maxX - $0.value.minX + 1 >= least && $0.value.maxY - $0.value.minY + 1 >= least }
+        guard !bounds.isEmpty else { return [] }
+        var holes = bounds.mapValues { area in
+            let none = [Int](repeating: area.maxX - area.minX + 1, count: area.maxY - area.minY + 1)
+            return Hole(area: area, left: none, right: none)
+        }
+        for run in runs.indices.dropFirst() {
+            let root = root(run), at = runs[run]
+            guard let area = bounds[root] else { continue }
+            let row = at.y - area.minY
+            holes[root]!.left[row] = min(holes[root]!.left[row], at.from - area.minX)
+            holes[root]!.right[row] = min(holes[root]!.right[row], area.maxX - at.to)
+        }
+        return holes.sorted { $0.key < $1.key }.map(\.value)
+    }
 }

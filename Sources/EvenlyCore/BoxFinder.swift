@@ -11,13 +11,51 @@ struct BoxFinder {
     /// `splits` are ways to split the picture into areas. Each keeps a number for every pixel, so it is
     /// made, looked at and let go of on its own, all at the same time.
     func boxes(_ splits: [@Sendable () -> Regions]) -> [Box] {
-        let parts = Mutex([[Box]](repeating: [], count: splits.count))
+        let parts = Mutex([(areas: [Box], holes: [Box])](repeating: ([], []), count: splits.count))
         DispatchQueue.concurrentPerform(iterations: splits.count) { index in
-            let found = boxes(in: splits[index]())
+            let regions = splits[index]()
+            let found = (boxes(in: regions), holes(in: regions))
             parts.withLock { $0[index] = found }
         }
-        let found = parts.withLock { $0.flatMap(\.self) }
-        return joined(found.sorted { $0.width * $0.height > $1.width * $1.height }).map { withLine(refined($0)) }
+        let found = parts.withLock { $0 }
+        func largestFirst(_ boxes: [Box]) -> [Box] { boxes.sorted { $0.width * $0.height > $1.width * $1.height } }
+        var all = joined(largestFirst(found.flatMap(\.areas))).map { withLine(refined($0)) }
+        // The areas tell more exactly where a box ends, so a hole only adds what they do not show.
+        for hole in largestFirst(found.flatMap(\.holes)) where !all.contains(where: { isSame($0, hole) }) { all.append(hole) }
+        return largestFirst(all)
+    }
+
+    private func isSame(_ a: Box, _ b: Box) -> Bool {
+        [a.minX - b.minX, a.minY - b.minY, a.maxX - b.maxX, a.maxY - b.maxY].allSatisfy { abs($0) <= 2 * map.scale }
+    }
+
+    /// The boxes that areas go around. A line around a box, and what is inside it, may be in many pieces
+    /// where a corner touches them, and the area outside is still whole.
+    private func holes(in regions: Regions) -> [Box] {
+        let least = Int(Self.smallest * map.scale)
+        return regions.areas.indices.flatMap { label -> [Box] in
+            let area = regions.areas[label]
+            guard area.maxX - area.minX - 1 >= least, area.maxY - area.minY - 1 >= least else { return [] }
+            return regions.holes(in: label, width: map.width, least: least).compactMap { hole in
+                box(hole.area, left: hole.left, right: hole.right).map(trimmed)
+            }
+        }
+    }
+
+    /// Takes off the part of the outermost pixels that the box does not cover.
+    private func trimmed(_ box: Box) -> Box {
+        let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
+        func empty(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Double {
+            guard x + dx >= 0, y + dy >= 0, x + dx < map.width, y + dy < map.height else { return 0 }
+            let outside = map[x + dx, y + dy], whole = distance(map[x - dx, y - dy], outside), part = distance(map[x, y], outside)
+            return whole >= 8 ? max(0, 1 - Double(part) / Double(whole)) : 0
+        }
+        var box = box
+        box.minY += empty(x, Int(box.minY), 0, -1)
+        box.maxY -= empty(x, Int(box.maxY) - 1, 0, 1)
+        box.minX += empty(Int(box.minX), y, -1, 0)
+        box.maxX -= empty(Int(box.maxX) - 1, y, 1, 0)
+        return box
     }
 
     private func boxes(in regions: Regions) -> [Box] {
@@ -33,9 +71,8 @@ struct BoxFinder {
     /// box and the box's own fill both have that outline, whatever is drawn on top of them.
     private func box(of label: Int, in regions: Regions) -> Box? {
         let area = regions.areas[label]
-        let width = area.maxX - area.minX + 1, height = area.maxY - area.minY + 1
-        var left = [Int](repeating: 0, count: height), right = left
-        for y in 0..<height {
+        var left = [Int](repeating: 0, count: area.maxY - area.minY + 1), right = left
+        for y in left.indices {
             let row = (y + area.minY) * map.width
             guard let first = (area.minX...area.maxX).first(where: { regions.labels[row + $0] == label }),
                 let last = (area.minX...area.maxX).last(where: { regions.labels[row + $0] == label })
@@ -43,7 +80,12 @@ struct BoxFinder {
             left[y] = first - area.minX
             right[y] = area.maxX - last
         }
-        let half = min(width, height) / 2
+        return box(area, left: left, right: right)
+    }
+
+    /// The same from how far each row starts in from the left and from the right.
+    private func box(_ area: Regions.Area, left: [Int], right: [Int]) -> Box? {
+        let half = min(area.maxX - area.minX + 1, area.maxY - area.minY + 1) / 2
         guard hasEdge(area), let topLeft = radius(left.prefix(half)), let topRight = radius(right.prefix(half)),
             let bottomLeft = radius(left.suffix(half).reversed()),
             let bottomRight = radius(right.suffix(half).reversed()),
