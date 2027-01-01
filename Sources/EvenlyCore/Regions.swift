@@ -182,29 +182,35 @@ struct Regions {
                 above = first..<runs.count
             }
         }
-        var bounds: [Int: Area] = [:]
+        // Which of the holes each run is a part of, by its root.
+        var number = [Int32](repeating: -1, count: runs.count)
+        var bounds: [Area] = []
         for run in runs.indices.dropFirst() {
             let root = root(run), at = runs[run]
             guard root != 0 else { continue }
-            var box = bounds[root] ?? Area(minX: at.from, minY: at.y, maxX: at.to, maxY: at.y)
-            box.minX = min(box.minX, at.from)
-            box.maxX = max(box.maxX, at.to)
-            box.maxY = at.y
-            bounds[root] = box
+            if number[root] < 0 {
+                number[root] = Int32(bounds.count)
+                bounds.append(Area(minX: at.from, minY: at.y, maxX: at.to, maxY: at.y))
+            }
+            let hole = Int(number[root])
+            bounds[hole].minX = min(bounds[hole].minX, at.from)
+            bounds[hole].maxX = max(bounds[hole].maxX, at.to)
+            bounds[hole].maxY = at.y
         }
-        bounds = bounds.filter { $0.value.maxX - $0.value.minX + 1 >= least && $0.value.maxY - $0.value.minY + 1 >= least }
-        guard !bounds.isEmpty else { return [] }
-        var holes = bounds.mapValues { area in
+        var holes: [Hole] = [], place = [Int](repeating: -1, count: bounds.count)
+        for (index, area) in bounds.enumerated() where area.maxX - area.minX + 1 >= least && area.maxY - area.minY + 1 >= least {
+            place[index] = holes.count
             let none = [Int](repeating: area.maxX - area.minX + 1, count: area.maxY - area.minY + 1)
-            return Hole(area: area, left: none, right: none)
+            holes.append(Hole(area: area, left: none, right: none))
         }
+        guard !holes.isEmpty else { return [] }
         for run in runs.indices.dropFirst() {
             let root = root(run), at = runs[run]
-            guard let area = bounds[root] else { continue }
-            let row = at.y - area.minY
-            holes[root]!.left[row] = min(holes[root]!.left[row], at.from - area.minX)
-            holes[root]!.right[row] = min(holes[root]!.right[row], area.maxX - at.to)
+            guard root != 0, place[Int(number[root])] >= 0 else { continue }
+            let hole = place[Int(number[root])], area = holes[hole].area, row = at.y - area.minY
+            holes[hole].left[row] = min(holes[hole].left[row], at.from - area.minX)
+            holes[hole].right[row] = min(holes[hole].right[row], area.maxX - at.to)
         }
-        return holes.sorted { $0.key < $1.key }.map(\.value)
+        return holes
     }
 }

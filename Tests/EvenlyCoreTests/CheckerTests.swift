@@ -164,6 +164,23 @@ struct CheckerTests {
         }
     }
 
+    /// The small shadow of a card on the web is as dark as the line of the card, so that no edge is between
+    /// them. Its rim looks like a frame around the card.
+    @Test(arguments: [1.0, 2.0], [0.2, 0.45])
+    func aSmallShadowNextToALineIsNoPartOfTheCard(scale: Double, shadow: Double) throws {
+        for (line, radius) in [(0.9, 8.0), (0.9, 12), (nil, 8), (nil, 12)] as [(Double?, Double)] {
+            var card = Shape(rect: CGRect(x: 40, y: 40, width: 120, height: 36), radius: radius, white: 1, line: line, shadow: shadow, blur: 4)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 44, height: 24), radius: 5, white: 0.8)
+            let finding = try #require(try check([card, button], scale: scale).first { $0.inner.width < 50 })
+            for (gap, drawn) in [(finding.gaps.top, 4.0), (finding.gaps.bottom, 8), (finding.gaps.left, 4)] where finding.isCertain {
+                #expect(abs(try #require(gap) - drawn) <= 0.25)
+            }
+            #expect(finding.isCertain || scale == 1)
+            card.rect.size.height = 32
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
     /// Where the shadow has the colour of the card, nobody sees where the card ends.
     @Test(arguments: [1.0, 2.0])
     func anEdgeLostInItsShadowIsNotSure(scale: Double) throws {

@@ -9,6 +9,8 @@ struct Shape {
     var line: Double?
     /// How dark the shadow around it is, from 0 to 1.
     var shadow: Double?
+    /// How far that shadow goes, in points.
+    var blur = 10.0
 }
 
 /// Checks a white picture of 400 by 200 points with these shapes on it.
@@ -34,7 +36,7 @@ func draw(_ shapes: [Shape], scale: Double) throws -> CGImage {
         }
         if let shadow = shape.shadow {
             context.saveGState()
-            context.setShadow(offset: CGSize(width: 0, height: -2 * scale), blur: 10 * scale, color: CGColor(gray: 0, alpha: shadow))
+            context.setShadow(offset: CGSize(width: 0, height: -shape.blur / 5 * scale), blur: shape.blur * scale, color: CGColor(gray: 0, alpha: shadow))
             fill(shape.rect, shape.radius, shape.line ?? shape.white)
             context.restoreGState()
         }

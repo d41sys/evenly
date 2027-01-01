@@ -20,9 +20,13 @@ struct BoxFinder {
         let found = parts.withLock { $0 }
         func largestFirst(_ boxes: [Box]) -> [Box] { boxes.sorted { $0.width * $0.height > $1.width * $1.height } }
         var all = joined(largestFirst(found.flatMap(\.areas))).map { withLine(refined($0)) }
-        // The areas tell more exactly where a box ends, so a hole only adds what they do not show.
-        for hole in largestFirst(found.flatMap(\.holes)) where !all.contains(where: { isSame($0, hole) }) { all.append(hole) }
-        for index in all.indices { all[index].isSharp = Side.allCases.allSatisfy(isBreak(all[index])) }
+        for hole in largestFirst(found.flatMap(\.holes)) {
+            guard let same = all.firstIndex(where: { isSame($0, hole) }) else { all.append(hole); continue }
+            // The areas tell more exactly where a box ends, but a line around it may not be one of them.
+            let more = Side.allCases.map { all[same].gap(to: hole, $0) }
+            if more.min()! > 1, more.max()! - more.min()! <= 1 { all[same] = hole }
+        }
+        for index in all.indices { all[index].isSharp = all[index].isSharp || Side.allCases.allSatisfy(isBreak(all[index])) }
         return largestFirst(all)
     }
 
@@ -103,7 +107,7 @@ struct BoxFinder {
         return Box(
             minX: Double(area.minX), minY: Double(area.minY), maxX: Double(area.maxX + 1), maxY: Double(area.maxY + 1),
             corners: Corners(topLeft: exact(topLeft), topRight: exact(topRight), bottomLeft: exact(bottomLeft), bottomRight: exact(bottomRight)),
-            isHollow: isHollow(area)
+            isHollow: isHollow(area), isSharp: false
         )
     }
 
@@ -140,30 +144,49 @@ struct BoxFinder {
         return area.minY >= 2 ? distance(map[x, area.minY + 1], map[x, area.minY - 2]) : 255
     }
 
-    /// Whether the colour jumps at a side of a box. In a shadow it goes on changing outside of it, nearly
-    /// as fast.
+    /// Whether the colour jumps at a side of a box, in its middle or beside it, as what is around the box may
+    /// be a picture. In a shadow the colour goes on changing outside of the box, nearly as fast.
     private func isBreak(_ box: Box) -> (Side) -> Bool {
         { side in
-            let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
+            let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2, aside = Int(2 * map.scale)
             let (atX, atY, dx, dy) = switch side {
             case .top: (x, Int(box.minY.rounded()), 0, -1)
             case .bottom: (x, Int(box.maxY.rounded()) - 1, 0, 1)
             case .left: (Int(box.minX.rounded()), y, -1, 0)
             case .right: (Int(box.maxX.rounded()) - 1, y, 1, 0)
             }
-            /// The colour this far out of the box; nil past the picture.
-            func colour(_ out: Int) -> UInt32? {
-                let x = atX + out * dx, y = atY + out * dy
-                return x >= 0 && y >= 0 && x < map.width && y < map.height ? map[x, y] : nil
-            }
-            guard let near = colour(1), let next = colour(2), let far = colour(3), let edge = colour(0), let inside = colour(-1)
-            else { return true }
-            // A line that runs along the box changes once, and a shadow with every pixel.
-            let steps = [distance(near, next), distance(next, far)], drift = steps.contains(0) ? 0 : steps.max()!
-            // The edge itself may be a blend, so the colour behind it counts too, and a shadow has come two
-            // steps farther there.
-            return max(distance(near, edge), distance(near, inside)) > 3 * drift + 2
+            return [0, -aside, aside].contains { isBreak(atX + $0 * abs(dy), atY + $0 * abs(dx), dx, dy) }
         }
+    }
+
+    /// The same at one place, on the last pixel of the box in the direction that leads out of it.
+    private func isBreak(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Bool {
+        /// The colour this far out of the box; nil past the picture.
+        func colour(_ out: Int) -> UInt32? {
+            let x = x + out * dx, y = y + out * dy
+            return x >= 0 && y >= 0 && x < map.width && y < map.height ? map[x, y] : nil
+        }
+        guard let near = colour(1), let next = colour(2), let far = colour(3), let edge = colour(0), let inside = colour(-1)
+        else { return true }
+        // Where it gets steadily darker for three pixels inward, this is the rim of a shadow.
+        if let deeper = colour(-2) {
+            let inward = [distance(near, edge), distance(edge, inside), distance(inside, deeper)]
+            if inward.min()! >= 2, distance(near, deeper) >= inward.reduce(0, +) - 2 { return false }
+        }
+        // A shadow changes with every pixel, each time by nearly as much. A line that runs along the box
+        // changes once.
+        let steps = [distance(near, next), distance(next, far)], least = steps.min()!, most = steps.max()!
+        let drift = least == 0 || most > 3 * least + 3 ? 0 : most
+        guard drift > 0 else { return max(distance(near, edge), distance(near, inside)) > 2 }
+        // A shadow gets darker toward its box. Where the colour turns back, the shadow has ended and any
+        // jump is the edge. Where it goes on, a jump has to be larger than the next steps of a shadow.
+        func isBack(_ colour: UInt32) -> Bool {
+            min(distance(colour, next), distance(colour, far)) < distance(colour, near)
+        }
+        let toEdge = distance(near, edge), toInside = distance(near, inside)
+        if toEdge > 2 * drift + 2 || toInside > 3 * drift + 2 { return true }
+        // The edge itself may be a blend, or have the colour of the shadow next to it.
+        return (toEdge == 0 || isBack(edge)) && isBack(inside) && max(toEdge, toInside) > max(drift, 2)
     }
 
     private func isHollow(_ area: Regions.Area) -> Bool {
@@ -245,10 +268,17 @@ struct BoxFinder {
     private func withLine(_ box: Box) -> Box {
         let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
         let most = Int((1.5 * map.scale).rounded(.up))
-        let widths = [
-            line(x, Int(box.minY.rounded()) - 1, 0, -1, most), line(x, Int(box.maxY.rounded()), 0, 1, most),
-            line(Int(box.minX.rounded()) - 1, y, -1, 0, most), line(Int(box.maxX.rounded()), y, 1, 0, most),
-        ].compactMap { $0 }
+        let starts = [
+            (x, Int(box.minY.rounded()) - 1, 0, -1), (x, Int(box.maxY.rounded()), 0, 1),
+            (Int(box.minX.rounded()) - 1, y, -1, 0), (Int(box.maxX.rounded()), y, 1, 0),
+        ]
+        // A line has one colour all around. The shadow past it may come so close to that colour that no
+        // edge is between them. A single pixel may also be a blend, which is between the colours next to
+        // it, where a line stands out from both at two sides or more.
+        let even = starts.compactMap { line($0.0, $0.1, $0.2, $0.3, most, within: 1) }
+        let isRing = even.count == 4 && even.max()! - even.min()! <= 1 && (even.min()! >= 2 || starts.count(where: standsOut) >= 2)
+            && starts.allSatisfy { distance(map[$0.0, $0.1], map[starts[0].0, starts[0].1]) <= 1 }
+        let widths = isRing ? [Int](repeating: even.min()!, count: 4) : starts.compactMap { line($0.0, $0.1, $0.2, $0.3, most) }
         guard widths.count == 4, let least = widths.min(), let widest = widths.max(), widest - least <= 1 else { return box }
         let width = Double(widths.reduce(0, +)) / 4, unlined = box
         var box = box
@@ -257,20 +287,27 @@ struct BoxFinder {
         box.maxX += width
         box.maxY += width
         // Past a line the colour is flat. What goes on changing is a shadow.
-        guard Side.allCases.allSatisfy(isBreak(box)) else { return unlined }
+        guard isRing || Side.allCases.allSatisfy(isBreak(box)) else { return unlined }
         for corner in [\Corners.topLeft, \.topRight, \.bottomLeft, \.bottomRight] where box.corners[keyPath: corner] >= 1 {
             box.corners[keyPath: corner] += width
         }
+        box.isSharp = isRing
         return box
     }
 
+    /// Whether a pixel next to a box is farther from its colour than the pixel after it.
+    private func standsOut(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Bool {
+        let inside = map[x - dx, y - dy]
+        return distance(inside, map[x, y]) > distance(inside, map[x + dx, y + dy]) + 2
+    }
+
     /// How many pixels of one colour come next in a direction; nil when that is more than `most`.
-    private func line(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int, _ most: Int) -> Int? {
+    private func line(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int, _ most: Int, within: Int = 6) -> Int? {
         guard x >= 0, y >= 0, x < map.width, y < map.height else { return nil }
         for step in 1...most {
             let nextX = x + step * dx, nextY = y + step * dy
             guard nextX >= 0, nextY >= 0, nextX < map.width, nextY < map.height else { return nil }
-            if distance(map[x, y], map[nextX, nextY]) > 6 { return step }
+            if distance(map[x, y], map[nextX, nextY]) > within { return step }
         }
         return nil
     }
