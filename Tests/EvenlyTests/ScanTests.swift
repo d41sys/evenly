@@ -53,6 +53,38 @@ struct ScanTests {
         #expect(try await compare((3, 3)) == ("2 still there", false))
     }
 
+    /// The window is at (100, 50) now. Save is uneven and Open is even.
+    @Test func thePointerFindsAMarkAndWithOptionAnyBox() async throws {
+        let model = ScanModel(appName: "Main", appID: "evenly.test")
+        model.state = .done(try await scan((3, 6)))
+        model.frames = [1: CGRect(x: 100, y: 50, width: 400, height: 200)]
+        let save = CGPoint(x: 160, y: 110), open = CGPoint(x: 160, y: 170)
+        func gaps() -> [Double]? { model.asked.map { asked in [asked.spot.spaces.top, asked.spot.spaces.bottom, asked.spot.spaces.left].map(\.gap) } }
+
+        model.point(at: save, isAsking: false)
+        #expect(model.hovered == 1)
+        model.point(at: open, isAsking: false)
+        #expect(model.hovered == nil && model.asked == nil)
+        model.point(at: open, isAsking: true)
+        #expect(gaps() == [6, 6, 6])
+        model.point(at: save, isAsking: true)
+        #expect(gaps() == [3, 9, 6] && model.hovered == nil)
+        // Over the list, and outside of the window.
+        for place in [nil, CGPoint(x: 90, y: 110)] {
+            model.point(at: save, isAsking: true)
+            model.point(at: place, isAsking: true)
+            #expect(model.asked == nil)
+        }
+        // A row that is gone is not left by the pointer.
+        model.hoveredInList = 2
+        model.state = .done(try await scan((3, 6)))
+        #expect(model.hovered == nil)
+        // A window that closed has no boxes to ask about.
+        model.frames = [:]
+        model.point(at: save, isAsking: true)
+        #expect(model.asked == nil)
+    }
+
     @Test func whatIsNewComesFirst() async throws {
         let now = try await scan((3, 3), since: try await scan((3, 6)).file)
         #expect(now.certain.map(\.title) == ["Open", "Save"])

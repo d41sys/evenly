@@ -15,13 +15,29 @@ final class ScanModel {
     let appName: String
     /// What the command line finds the app by.
     let appID: String
-    var state = State.scanning
+    var state = State.scanning {
+        // The boxes are others now, and a row that is gone is not left by the pointer.
+        didSet {
+            (hoveredOnScreen, asked) = (nil, nil)
+            if !issues.contains(where: { $0.id == hoveredInList }) { hoveredInList = nil }
+        }
+    }
     var showsSuspects = false
     var showsIgnored = false
     private var store = IgnoreStore()
-    var hovered: Issue.ID?
+    /// Whether the app is being measured once more, with what was found before still in sight.
+    var isMeasuring = false
+    /// Whether the words are still being read. Without them the next scan could not be compared.
+    var isReading = false
+    /// The fault whose row is under the pointer, and the one whose mark is.
+    var hoveredInList: Issue.ID?
+    private(set) var hoveredOnScreen: Issue.ID?
+    /// The box under the pointer while the Option key is down.
+    private(set) var asked: (window: CGWindowID, spot: Spot)?
     /// Where each looked-at window is now. One that closed or changed size is not in it.
     var frames: [CGWindowID: CGRect] = [:]
+
+    var hovered: Issue.ID? { hoveredInList ?? hoveredOnScreen }
 
     init(appName: String, appID: String) {
         self.appName = appName
@@ -41,10 +57,44 @@ final class ScanModel {
         return comparison.counts(suspects: showsSuspects, scan)
     }
 
+    /// Takes note of what is under the pointer; nil when it is over the list. `isAsking` is whether the
+    /// Option key is down.
+    func point(at place: CGPoint?, isAsking: Bool) {
+        // The windows are front first, and one hides what is under it.
+        let window = place.flatMap { place in scan?.shots.first { frames[$0.id]?.contains(place) == true }?.id }
+        var fault: Issue.ID?, asked: (window: CGWindowID, spot: Spot)?
+        if let place, let window, let frame = frames[window] {
+            let place = CGPoint(x: place.x - frame.minX, y: place.y - frame.minY)
+            if isAsking {
+                asked = scan?.spot(at: place, in: window).map { (window, $0) }
+            } else {
+                func size(_ mark: Mark) -> Double { mark.finding.inner.width * mark.finding.inner.height }
+                let covering = issues.flatMap { issue in
+                    issue.marks.filter { $0.window == window && $0.finding.covers(place) }.map { (id: issue.id, size: size($0)) }
+                }
+                fault = covering.min { $0.size < $1.size }?.id
+            }
+        }
+        // The pointer moves often, and each change draws the whole screen.
+        if fault != hoveredOnScreen { hoveredOnScreen = fault }
+        if asked?.window != self.asked?.window || asked?.spot != self.asked?.spot { self.asked = asked }
+    }
+
     var issues: [Issue] {
         guard let scan else { return [] }
         return scan.certain + (showsSuspects ? scan.suspected : []) + (showsIgnored ? scan.ignored : [])
     }
+
+    /// Whether there is something to measure again. Without the permission there is not, until Evenly is
+    /// opened again.
+    var isMeasured: Bool {
+        switch state {
+        case .done, .failed: true
+        case .scanning, .needsPermission: false
+        }
+    }
+
+    var canMeasureAgain: Bool { isMeasured && !isMeasuring && !isReading }
 
     /// Those an agent should fix.
     var faults: [Issue] { issues.filter { !$0.isIgnored } }
@@ -70,7 +120,7 @@ final class ScanModel {
         store.change { file in
             if issue.isIgnored { file.restore(issue.entries, of: appID) } else { file.ignore(issue.entries, of: appID, window: title) }
         }
-        hovered = nil
+        hoveredInList = nil
         let changed = scan.ignoring(ignoring)
         if changed.ignored.isEmpty { showsIgnored = false }
         state = .done(changed)
