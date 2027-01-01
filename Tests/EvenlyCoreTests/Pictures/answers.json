@@ -95,8 +95,12 @@
   {"picture": "Weft/slider-light.png", "scale": 2, "marks": []},
   {"picture": "Weft/split-button-dark.png", "scale": 2, "marks": []},
   {"picture": "Weft/split-button-light.png", "scale": 2, "marks": []},
-  {"picture": "Weft/switch-dark.png", "scale": 2, "marks": []},
-  {"picture": "Weft/switch-light.png", "scale": 2, "marks": []},
+  {"picture": "Weft/switch-dark.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [68.5, 740, 14, 14], "gaps": {"top": 3, "bottom": 3, "right": 4.5}}
+  ]},
+  {"picture": "Weft/switch-light.png", "scale": 2, "marks": [
+    {"answer": "fault", "box": [68.5, 740, 14, 14], "gaps": {"top": 3, "bottom": 3, "right": 4.5}}
+  ]},
   {"picture": "Weft/tab-bar-dark.png", "scale": 2, "marks": [
     {"answer": "fault", "box": [32, 28, 69, 49], "gaps": {"top": 4, "bottom": 4, "left": 8}}
   ]},

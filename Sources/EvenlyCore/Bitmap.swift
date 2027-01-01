@@ -10,7 +10,10 @@ public struct Bitmap: Sendable {
 
     public init?(_ image: CGImage, scale: Double) {
         let width = image.width, height = image.height
-        guard width > 0, height > 0, scale > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        // The colours of a display, turned into those of another space, come out a level apart where they
+        // were the same. That is enough to cut a flat area in two.
+        let own = image.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
+        guard width > 0, height > 0, scale > 0, let space = own ?? CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         var pixels = [UInt32](repeating: 0, count: width * height)
         let drawn = pixels.withUnsafeMutableBytes { bytes in
             guard let context = CGContext(

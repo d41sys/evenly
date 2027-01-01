@@ -7,6 +7,8 @@ struct Regions {
     /// The area of each pixel, as an index into `areas`.
     let labels: [Int32]
     let areas: [Area]
+    /// How far a colour may be from the one next to it, or from the first, and still be of the same area.
+    let tolerance: Int
 
     /// Neighbouring pixels belong together when their colours differ by no more than `tolerance`, so
     /// a gradient or a soft shadow is one area and an edge splits two.
@@ -69,6 +71,7 @@ struct Regions {
         }
         self.labels = labels
         self.areas = areas
+        self.tolerance = tolerance
     }
 
     /// An area is what lies within `reach` of the colour it was started from, the commonest colour of
@@ -132,5 +135,82 @@ struct Regions {
         }
         self.labels = labels
         self.areas = areas
+        tolerance = reach
+    }
+
+    struct Hole {
+        var area: Area
+        /// How far each row starts in from the left and from the right.
+        var left: [Int], right: [Int]
+    }
+
+    /// What an area goes all the way around, whatever is in it, when it is no smaller than `least`.
+    func holes(in label: Int, width: Int, least: Int) -> [Hole] {
+        struct Run { var y: Int, from: Int, to: Int }
+        let area = areas[label]
+        var runs: [Run] = [], parent: [Int] = []
+        func root(_ of: Int) -> Int {
+            var node = of
+            while parent[node] != node { parent[node] = parent[parent[node]]; node = parent[node] }
+            return node
+        }
+        // The first is everything outside the area.
+        runs.append(Run(y: -1, from: 0, to: 0))
+        parent.append(0)
+        var above = 0..<0
+        labels.withUnsafeBufferPointer { labels in
+            for y in area.minY...area.maxY {
+                let row = y * width, first = runs.count
+                var x = area.minX, next = above.lowerBound
+                while x <= area.maxX {
+                    guard labels[row + x] != label else { x += 1; continue }
+                    let from = x
+                    while x <= area.maxX, labels[row + x] != label { x += 1 }
+                    let run = runs.count
+                    runs.append(Run(y: y, from: from, to: x - 1))
+                    parent.append(run)
+                    func join(_ other: Int) {
+                        let a = root(run), b = root(other)
+                        if a != b { parent[max(a, b)] = min(a, b) }
+                    }
+                    if y == area.minY || y == area.maxY || from == area.minX || x > area.maxX { join(0) }
+                    // Pixels that touch at a corner belong together, as those of the area do not.
+                    while next < above.upperBound, runs[next].to < from - 1 { next += 1 }
+                    var other = next
+                    while other < above.upperBound, runs[other].from <= x { join(other); other += 1 }
+                }
+                above = first..<runs.count
+            }
+        }
+        // Which of the holes each run is a part of, by its root.
+        var number = [Int32](repeating: -1, count: runs.count)
+        var bounds: [Area] = []
+        for run in runs.indices.dropFirst() {
+            let root = root(run), at = runs[run]
+            guard root != 0 else { continue }
+            if number[root] < 0 {
+                number[root] = Int32(bounds.count)
+                bounds.append(Area(minX: at.from, minY: at.y, maxX: at.to, maxY: at.y))
+            }
+            let hole = Int(number[root])
+            bounds[hole].minX = min(bounds[hole].minX, at.from)
+            bounds[hole].maxX = max(bounds[hole].maxX, at.to)
+            bounds[hole].maxY = at.y
+        }
+        var holes: [Hole] = [], place = [Int](repeating: -1, count: bounds.count)
+        for (index, area) in bounds.enumerated() where area.maxX - area.minX + 1 >= least && area.maxY - area.minY + 1 >= least {
+            place[index] = holes.count
+            let none = [Int](repeating: area.maxX - area.minX + 1, count: area.maxY - area.minY + 1)
+            holes.append(Hole(area: area, left: none, right: none))
+        }
+        guard !holes.isEmpty else { return [] }
+        for run in runs.indices.dropFirst() {
+            let root = root(run), at = runs[run]
+            guard root != 0, place[Int(number[root])] >= 0 else { continue }
+            let hole = place[Int(number[root])], area = holes[hole].area, row = at.y - area.minY
+            holes[hole].left[row] = min(holes[hole].left[row], at.from - area.minX)
+            holes[hole].right[row] = min(holes[hole].right[row], area.maxX - at.to)
+        }
+        return holes
     }
 }

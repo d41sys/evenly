@@ -89,7 +89,7 @@ public struct Checker {
             let isTight = most <= Self.tightest && most <= 3 * least && (least <= Self.tight || isOffAtSide)
             let isControl = box.height / map.scale <= Self.tallest
             let isCut = frame.isCutAcross || frame.isCutDown && !isOffAtSide
-            let isCertain = fillsHeight && isTight && isControl && !isSelectedText(box, in: frame, gaps) && !isCut
+            let isCertain = fillsHeight && isTight && isControl && frame.isSharp && !isSelectedText(box, in: frame, gaps) && !isCut
             return reading(.gap(even: even(gaps)), certain: isCertain)
         }
         return reading(cornerFault(box, frame, gaps), certain: false)
@@ -153,17 +153,12 @@ public struct Checker {
             (.top, .left, \.topLeft), (.top, .right, \.topRight),
             (.bottom, .left, \.bottomLeft), (.bottom, .right, \.bottomRight),
         ]
-        /// Pixels that a curve covers in part are not of the box's own colour, so each corner is read two
-        /// pixels too round, whatever its radius.
-        func radius(_ corner: Double) -> Double { max(0, corner - 2) / map.scale }
-
         for (vertical, horizontal, corner) in corners {
             guard let gap = gaps[vertical], gaps[horizontal] != nil else { continue }
-            let inner = radius(box.corners[keyPath: corner]), outer = radius(frame.corners[keyPath: corner])
+            let inner = box.corners[keyPath: corner] / map.scale, outer = frame.corners[keyPath: corner] / map.scale
             let wanted = outer - gap
-            // A pill or a circle is a shape of its own. Its curve ends at the middle of the side, where
-            // there may be no pixels too many.
-            let isPill = box.corners[keyPath: corner] / map.scale >= min(box.width, box.height) / map.scale / 2 - 1
+            // A pill or a circle is a shape of its own. Where its curve ends is only known to a pixel or two.
+            let isPill = inner >= min(box.width, box.height) / map.scale / 2 - 1 - 2 / map.scale
             // Past the curve of the frame the corners have nothing to follow.
             if wanted >= 0.5, gap <= Self.tight, !isPill, abs(inner - wanted) >= 2 {
                 return .corner(inner: inner, outer: outer, wanted: wanted)
@@ -182,8 +177,9 @@ public struct Checker {
         let rays = 24
         var clear = 0
         for ray in 0..<rays {
-            // Not near the ends, where the frame's corner curves in.
+            // Not near the ends, where the frame's corner curves in the most.
             let along = Int(from + (to - from) * (0.2 + 0.6 * Double(ray) / Double(rays - 1)))
+            let length = length - Int(frame.inset(side, at: Double(along) + 0.5).rounded(.up))
             var last: UInt32?
             var isRayClear = true
             // The first pixel out may be a blend of the two colours.

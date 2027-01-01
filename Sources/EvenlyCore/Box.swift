@@ -38,7 +38,7 @@ public struct Sides<Value: Sendable>: Sendable {
     }
 }
 
-/// The radius of each corner of a box.
+/// The radius of each corner of a box, in pixels.
 public struct Corners: Sendable {
     public var topLeft: Double, topRight: Double, bottomLeft: Double, bottomRight: Double
 }
@@ -51,6 +51,9 @@ struct Box {
     var corners: Corners
     /// Whether what is inside the line has the colour of what is outside it.
     var isHollow: Bool
+    /// False when a side goes over into a shadow of nearly its own colour, so that it is not known to
+    /// the pixel where the box ends.
+    var isSharp = true
 
     var width: Double { maxX - minX }
     var height: Double { maxY - minY }
@@ -62,19 +65,19 @@ struct Box {
     }
 
     /// Whether no corner is rounded, give or take a pixel.
-    var isSquare: Bool { max(corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight) < 2 }
+    var isSquare: Bool { max(corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight) < 1 }
 
     /// Whether one end is square and the other round: a part of a longer bar, cut off by an upright line.
     var isCutAcross: Bool {
         let left = max(corners.topLeft, corners.bottomLeft), right = max(corners.topRight, corners.bottomRight)
-        return min(left, right) < 2 && max(left, right) >= 6
+        return min(left, right) < 1 && max(left, right) >= 4
     }
 
     /// Whether the top is square and the bottom round, or the other way round: a part of a taller
     /// box, cut off by a level line, such as the bar at the top of a card.
     var isCutDown: Bool {
         let top = max(corners.topLeft, corners.topRight), bottom = max(corners.bottomLeft, corners.bottomRight)
-        return min(top, bottom) < 2 && max(top, bottom) >= 6
+        return min(top, bottom) < 1 && max(top, bottom) >= 4
     }
 
     /// Where it is, in points.
@@ -93,5 +96,21 @@ struct Box {
         case .left: minX - outer.minX
         case .right: outer.maxX - maxX
         }
+    }
+
+    /// How far in from a side its edge is at a place along that side, where a corner curves.
+    func inset(_ side: Side, at place: Double) -> Double {
+        let isRow = side == .top || side == .bottom
+        let fromStart = place - (isRow ? minX : minY), fromEnd = (isRow ? maxX : maxY) - place
+        let (first, last) = switch side {
+        case .top: (corners.topLeft, corners.topRight)
+        case .bottom: (corners.bottomLeft, corners.bottomRight)
+        case .left: (corners.topLeft, corners.bottomLeft)
+        case .right: (corners.topRight, corners.bottomRight)
+        }
+        func inset(_ radius: Double, _ away: Double) -> Double {
+            away >= radius ? 0 : radius - (radius * radius - (radius - away) * (radius - away)).squareRoot()
+        }
+        return max(inset(first, max(fromStart, 0)), inset(last, max(fromEnd, 0)))
     }
 }

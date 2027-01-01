@@ -139,6 +139,82 @@ struct CheckerTests {
         #expect(abs(inner - radius) <= 0.75 && abs(outer - radius) <= 0.75)
     }
 
+    /// Where a curve covers a pixel in part, a frame of nearly the colour of the page takes another share.
+    @Test(arguments: [1.0, 2.0], [247.0, 250])
+    func theRadiusOfAFaintFrameIsReadToAPoint(scale: Double, level: Double) throws {
+        let frame = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 60), radius: 8, white: level / 255)
+        let box = Shape(rect: CGRect(x: 44, y: 44, width: 120, height: 52), radius: 8, white: 0.7)
+        let finding = try #require(try check([frame, box], scale: scale).first)
+        guard case .corner(_, let outer, _) = finding.fault else { Issue.record("not a corner"); return }
+        #expect(abs(outer - 8) <= 1)
+    }
+
+    /// A shadow next to a card is no line around it, so it is not a part of the card.
+    @Test(arguments: [1.0, 2.0], [nil, 0.6])
+    func aShadowIsNoPartOfItsCard(scale: Double, line: Double?) throws {
+        for radius in [8.0, 12] {
+            var card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 36), radius: radius, white: 1, line: line, shadow: 0.3)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 60, height: 24), radius: 5, white: 0.8)
+            let finding = try #require(try check([card, button], scale: scale).first { $0.isCertain })
+            for (gap, drawn) in [(finding.gaps.top, 4.0), (finding.gaps.bottom, 8), (finding.gaps.left, 4)] {
+                #expect(abs(try #require(gap) - drawn) <= 0.25)
+            }
+            card.rect.size.height = 32
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
+    /// The small shadow of a card on the web is as dark as the line of the card, so that no edge is between
+    /// them. Its rim looks like a frame around the card.
+    @Test(arguments: [1.0, 2.0], [0.2, 0.45])
+    func aSmallShadowNextToALineIsNoPartOfTheCard(scale: Double, shadow: Double) throws {
+        for (line, radius) in [(0.9, 8.0), (0.9, 12), (nil, 8), (nil, 12)] as [(Double?, Double)] {
+            var card = Shape(rect: CGRect(x: 40, y: 40, width: 120, height: 36), radius: radius, white: 1, line: line, shadow: shadow, blur: 4)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 44, height: 24), radius: 5, white: 0.8)
+            let finding = try #require(try check([card, button], scale: scale).first { $0.inner.width < 50 })
+            for (gap, drawn) in [(finding.gaps.top, 4.0), (finding.gaps.bottom, 8), (finding.gaps.left, 4)] where finding.isCertain {
+                #expect(abs(try #require(gap) - drawn) <= 0.25)
+            }
+            #expect(finding.isCertain || scale == 1)
+            card.rect.size.height = 32
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
+    /// A faint shadow ends in the same few colours on each side, as a line around the card would.
+    @Test(arguments: [1.0, 2.0], [4.0, 6])
+    func theEndOfAFaintShadowIsNoFrame(scale: Double, blur: Double) throws {
+        for radius in [6.0, 10, 12] {
+            let card = Shape(rect: CGRect(x: 40, y: 40, width: 94, height: 32), radius: radius, white: 1, shadow: 0.1, blur: blur)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 44, height: 24), radius: 4, white: 0.8)
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
+    /// Turned into another space, colours that were the same may come out a level apart.
+    @Test func theColoursOfTheDisplayAreKept() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let pink = try #require(CGColor(colorSpace: space, components: [1, 0.2, 0.4, 1]))
+        context.setFillColor(pink)
+        context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let image = try #require(context.makeImage())
+        let bitmap = try #require(Bitmap(image, scale: 1))
+        #expect(bitmap[0, 0] & 0xffffff == 0x6633ff)
+    }
+
+    /// Where the shadow has the colour of the card, nobody sees where the card ends.
+    @Test(arguments: [1.0, 2.0])
+    func anEdgeLostInItsShadowIsNotSure(scale: Double) throws {
+        for radius in [8.0, 12] {
+            let card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 32), radius: radius, white: 0.93, shadow: 0.3)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 60, height: 24), radius: 5, white: 0.8)
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
     /// The button covers a part of the curve, where the frame was once lost.
     @Test(arguments: [1.0, 2.0], [nil, 0.75])
     func aButtonCloseToTheCurveOfItsFrameIsMeasured(scale: Double, line: Double?) throws {
