@@ -44,7 +44,7 @@ struct RowsTests {
 
     /// The bar takes room of its own, so the gap around it is no gap of the row.
     @Test func somethingBetweenTwoBoxesEndsTheRow() throws {
-        let bar = Shape(rect: CGRect(x: 121, y: 60, width: 1, height: 24), radius: 0, white: 0.5)
+        let bar = Shape(rect: CGRect(x: 113, y: 60, width: 1, height: 24), radius: 0, white: 0.5)
         #expect(spacing(try check(row([8, 11, 8]) + [bar])).isEmpty)
     }
 

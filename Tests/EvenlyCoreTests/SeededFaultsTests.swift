@@ -33,6 +33,7 @@ struct SeededFaultsTests {
     }
 
     private static let line = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 12, white: 0.97, line: 0.8)
+    private static let roundLine = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 0), radius: 16, white: 0.97, line: 0.75)
     private static let faint = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 12, white: 0.984)
     private static let square = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 0, white: 0.93)
     private static let card = Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 8, white: 0.93)
@@ -98,8 +99,13 @@ struct SeededFaultsTests {
         // One pixel for each point.
         Case(name: "4 at 1x, two more below", clean: [4, 4, 4], fault: [4, 6, 4], scale: 1),
         Case(name: "6 at 1x, two less on the left", clean: [6, 6, 6], fault: [6, 6, 4], scale: 1),
-        Case(name: "a line at 1x", clean: [4, 4, 4], fault: [4, 6, 4], frame: line, scale: 1,
-            unmeasured: "The corners of the box cut the ground of the frame in two"),
+        // The corner of the box comes so close that it cuts the ground of the frame in two.
+        Case(name: "a line at 1x", clean: [4, 4, 4], fault: [4, 6, 4], frame: line, scale: 1),
+        Case(name: "a line at 1x, close to the curve", clean: [3, 3, 3], fault: [3, 6, 3], frame: line, scale: 1),
+        Case(name: "a line, close to a large curve", clean: [4, 4, 4], fault: [4, 4, 8], frame: roundLine, box: box(60, 24, radius: 6)),
+        Case(name: "a line at 1x, close to a large curve", clean: [4, 4, 4], fault: [4, 4, 8], frame: roundLine, box: box(60, 24, radius: 6), scale: 1),
+        Case(name: "a frame five levels from the page at 1x", clean: [4, 4, 4], fault: [4, 7, 4],
+            frame: Shape(rect: CGRect(x: 40, y: 40, width: 280, height: 0), radius: 12, white: 250 / 255), scale: 1),
         Case(name: "a faint frame at 1x", clean: [4, 4, 4], fault: [4, 6, 4], frame: faint, scale: 1),
         Case(name: "a rounder frame at 1x", clean: [4, 4, 4], fault: [4, 6, 4], frame: round, box: box(90, 24, radius: 12), scale: 1),
         // Not at a whole point, as after a layout that centres.

@@ -7,6 +7,8 @@ struct Regions {
     /// The area of each pixel, as an index into `areas`.
     let labels: [Int32]
     let areas: [Area]
+    /// How far a colour may be from the one next to it, or from the first, and still be of the same area.
+    let tolerance: Int
 
     /// Neighbouring pixels belong together when their colours differ by no more than `tolerance`, so
     /// a gradient or a soft shadow is one area and an edge splits two.
@@ -69,6 +71,7 @@ struct Regions {
         }
         self.labels = labels
         self.areas = areas
+        self.tolerance = tolerance
     }
 
     /// An area is what lies within `reach` of the colour it was started from, the commonest colour of
@@ -132,6 +135,7 @@ struct Regions {
         }
         self.labels = labels
         self.areas = areas
+        tolerance = reach
     }
 
     struct Hole {

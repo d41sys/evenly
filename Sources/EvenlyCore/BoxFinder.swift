@@ -22,6 +22,7 @@ struct BoxFinder {
         var all = joined(largestFirst(found.flatMap(\.areas))).map { withLine(refined($0)) }
         // The areas tell more exactly where a box ends, so a hole only adds what they do not show.
         for hole in largestFirst(found.flatMap(\.holes)) where !all.contains(where: { isSame($0, hole) }) { all.append(hole) }
+        for index in all.indices { all[index].isSharp = Side.allCases.allSatisfy(isBreak(all[index])) }
         return largestFirst(all)
     }
 
@@ -37,7 +38,8 @@ struct BoxFinder {
             let area = regions.areas[label]
             guard area.maxX - area.minX - 1 >= least, area.maxY - area.minY - 1 >= least else { return [] }
             return regions.holes(in: label, width: map.width, least: least).compactMap { hole in
-                box(hole.area, left: hole.left, right: hole.right).map(trimmed)
+                box(hole.area, left: hole.left, right: hole.right, tolerance: -regions.tolerance)
+                    .flatMap { Side.allCases.allSatisfy(isBreak($0)) ? trimmed($0) : nil }
             }
         }
     }
@@ -80,20 +82,27 @@ struct BoxFinder {
             left[y] = first - area.minX
             right[y] = area.maxX - last
         }
-        return box(area, left: left, right: right)
+        return box(area, left: left, right: right, tolerance: regions.tolerance)
     }
 
-    /// The same from how far each row starts in from the left and from the right.
-    private func box(_ area: Regions.Area, left: [Int], right: [Int]) -> Box? {
+    /// The same from how far each row starts in from the left and from the right. The tolerance is that of
+    /// the area, and negative for a hole in it.
+    private func box(_ area: Regions.Area, left: [Int], right: [Int], tolerance: Int) -> Box? {
         let half = min(area.maxX - area.minX + 1, area.maxY - area.minY + 1) / 2
         guard hasEdge(area), let topLeft = radius(left.prefix(half)), let topRight = radius(right.prefix(half)),
             let bottomLeft = radius(left.suffix(half).reversed()),
             let bottomRight = radius(right.suffix(half).reversed()),
             straight(left.dropFirst(half).dropLast(half)), straight(right.dropFirst(half).dropLast(half))
         else { return nil }
+        // A curve covers pixels in part. Which of them are counted to an area depends on how far its colour
+        // is from the one outside, and each that is not makes the corner look rounder.
+        let share = 1 - 2 * min(1, Double(abs(tolerance)) / Double(max(contrast(area), 1)))
+        // Those that fit the area and the page go to the page, which comes first as it is the larger.
+        let extra = tolerance < 0 ? -2 * share : 2 * abs(share)
+        func exact(_ radius: Double) -> Double { radius == 0 ? 0 : max(0, radius - extra) }
         return Box(
             minX: Double(area.minX), minY: Double(area.minY), maxX: Double(area.maxX + 1), maxY: Double(area.maxY + 1),
-            corners: Corners(topLeft: topLeft, topRight: topRight, bottomLeft: bottomLeft, bottomRight: bottomRight),
+            corners: Corners(topLeft: exact(topLeft), topRight: exact(topRight), bottomLeft: exact(bottomLeft), bottomRight: exact(bottomRight)),
             isHollow: isHollow(area)
         )
     }
@@ -123,6 +132,38 @@ struct BoxFinder {
             // Past its border a box is flat, if only for a ring of two pixels. Something may be drawn
             // at some of the sides, so one is enough.
             && sides.contains { side in (2...3).contains { (change(side, from: -$0, to: -$0 - 2) ?? 0) <= 2 } }
+    }
+
+    /// How far the colour at the edge of an area is from the one outside it, at the top.
+    private func contrast(_ area: Regions.Area) -> Int {
+        let x = (area.minX + area.maxX) / 2
+        return area.minY >= 2 ? distance(map[x, area.minY + 1], map[x, area.minY - 2]) : 255
+    }
+
+    /// Whether the colour jumps at a side of a box. In a shadow it goes on changing outside of it, nearly
+    /// as fast.
+    private func isBreak(_ box: Box) -> (Side) -> Bool {
+        { side in
+            let x = Int(box.minX + box.maxX) / 2, y = Int(box.minY + box.maxY) / 2
+            let (atX, atY, dx, dy) = switch side {
+            case .top: (x, Int(box.minY.rounded()), 0, -1)
+            case .bottom: (x, Int(box.maxY.rounded()) - 1, 0, 1)
+            case .left: (Int(box.minX.rounded()), y, -1, 0)
+            case .right: (Int(box.maxX.rounded()) - 1, y, 1, 0)
+            }
+            /// The colour this far out of the box; nil past the picture.
+            func colour(_ out: Int) -> UInt32? {
+                let x = atX + out * dx, y = atY + out * dy
+                return x >= 0 && y >= 0 && x < map.width && y < map.height ? map[x, y] : nil
+            }
+            guard let near = colour(1), let next = colour(2), let far = colour(3), let edge = colour(0), let inside = colour(-1)
+            else { return true }
+            // A line that runs along the box changes once, and a shadow with every pixel.
+            let steps = [distance(near, next), distance(next, far)], drift = steps.contains(0) ? 0 : steps.max()!
+            // The edge itself may be a blend, so the colour behind it counts too, and a shadow has come two
+            // steps farther there.
+            return max(distance(near, edge), distance(near, inside)) > 3 * drift + 2
+        }
     }
 
     private func isHollow(_ area: Regions.Area) -> Bool {
@@ -180,6 +221,7 @@ struct BoxFinder {
                 guard outer.holds(box) else { return false }
                 let gaps = Side.allCases.map { box.gap(to: outer, $0) }
                 return gaps.allSatisfy { $0 <= 2 * map.scale } && gaps.max()! - gaps.min()! <= 1
+                    && (gaps.max()! == 0 || Side.allCases.allSatisfy(isBreak(outer)))
             }
             if !isFill { kept.append(box) }
         }
@@ -208,12 +250,14 @@ struct BoxFinder {
             line(Int(box.minX.rounded()) - 1, y, -1, 0, most), line(Int(box.maxX.rounded()), y, 1, 0, most),
         ].compactMap { $0 }
         guard widths.count == 4, let least = widths.min(), let widest = widths.max(), widest - least <= 1 else { return box }
-        let width = Double(widths.reduce(0, +)) / 4
+        let width = Double(widths.reduce(0, +)) / 4, unlined = box
         var box = box
         box.minX -= width
         box.minY -= width
         box.maxX += width
         box.maxY += width
+        // Past a line the colour is flat. What goes on changing is a shadow.
+        guard Side.allCases.allSatisfy(isBreak(box)) else { return unlined }
         for corner in [\Corners.topLeft, \.topRight, \.bottomLeft, \.bottomRight] where box.corners[keyPath: corner] >= 1 {
             box.corners[keyPath: corner] += width
         }

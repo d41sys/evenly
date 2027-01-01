@@ -139,6 +139,41 @@ struct CheckerTests {
         #expect(abs(inner - radius) <= 0.75 && abs(outer - radius) <= 0.75)
     }
 
+    /// Where a curve covers a pixel in part, a frame of nearly the colour of the page takes another share.
+    @Test(arguments: [1.0, 2.0], [247.0, 250])
+    func theRadiusOfAFaintFrameIsReadToAPoint(scale: Double, level: Double) throws {
+        let frame = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 60), radius: 8, white: level / 255)
+        let box = Shape(rect: CGRect(x: 44, y: 44, width: 120, height: 52), radius: 8, white: 0.7)
+        let finding = try #require(try check([frame, box], scale: scale).first)
+        guard case .corner(_, let outer, _) = finding.fault else { Issue.record("not a corner"); return }
+        #expect(abs(outer - 8) <= 1)
+    }
+
+    /// A shadow next to a card is no line around it, so it is not a part of the card.
+    @Test(arguments: [1.0, 2.0], [nil, 0.6])
+    func aShadowIsNoPartOfItsCard(scale: Double, line: Double?) throws {
+        for radius in [8.0, 12] {
+            var card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 36), radius: radius, white: 1, line: line, shadow: 0.3)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 60, height: 24), radius: 5, white: 0.8)
+            let finding = try #require(try check([card, button], scale: scale).first { $0.isCertain })
+            for (gap, drawn) in [(finding.gaps.top, 4.0), (finding.gaps.bottom, 8), (finding.gaps.left, 4)] {
+                #expect(abs(try #require(gap) - drawn) <= 0.25)
+            }
+            card.rect.size.height = 32
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
+    /// Where the shadow has the colour of the card, nobody sees where the card ends.
+    @Test(arguments: [1.0, 2.0])
+    func anEdgeLostInItsShadowIsNotSure(scale: Double) throws {
+        for radius in [8.0, 12] {
+            let card = Shape(rect: CGRect(x: 40, y: 40, width: 240, height: 32), radius: radius, white: 0.93, shadow: 0.3)
+            let button = Shape(rect: CGRect(x: 44, y: 44, width: 60, height: 24), radius: 5, white: 0.8)
+            #expect(try check([card, button], scale: scale).allSatisfy { !$0.isCertain })
+        }
+    }
+
     /// The button covers a part of the curve, where the frame was once lost.
     @Test(arguments: [1.0, 2.0], [nil, 0.75])
     func aButtonCloseToTheCurveOfItsFrameIsMeasured(scale: Double, line: Double?) throws {
