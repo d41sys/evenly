@@ -6,6 +6,12 @@ While the list is open, hold ⌥ and point at any box to see how far it is from 
 
 "Copy for Agent" copies the list and the path of a marked picture, for a coding agent to fix.
 
+It can also check a coding agent by itself, [each time the agent is about to stop](#with-an-agent):
+
+![Claude Code adds a second line of text to each row of a list. Evenly measures the window and finds 7.5 points above and below each button, and 6 at its right. The agent changes the padding, and Evenly finds no uneven gaps.](docs/agent-loop.gif)
+
+This is a real run on a small demo app. The waits are cut and some of the text is left out.
+
 ## What it finds
 
 - **Uneven gaps**, in red: a chip with 4 points above it and 8 below, or a button with 9 points above and below and 13 at its side. Every side should have the same gap.
