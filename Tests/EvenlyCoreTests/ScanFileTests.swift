@@ -15,7 +15,7 @@ struct ScanFileTests {
         let data = try ScanFile(pictures: [.init(picture: "a.png", size: CGSize(width: 400, height: 200), scale: 2, boxes: 3, findings: [.init(gap, text: "Save"), .init(corner)])]).encoded()
         let read = try #require(ScanFile(data))
 
-        #expect(read.version == ScanFile.version && read.pictures.map(\.picture) == ["a.png"])
+        #expect(read.version == 1 && read.pictures.map(\.picture) == ["a.png"])
         let entries = read.pictures[0].findings
         #expect(entries.map(\.isCertain) == [true, false])
         #expect(entries[0].inner.rect == gap.inner && entries[0].outer.rect == gap.outer)
@@ -23,7 +23,7 @@ struct ScanFileTests {
         #expect(entries[1].evenGap == nil && entries[1].corner?.wanted == 8)
     }
 
-    @Test(arguments: ["{}", "[]", "", #"{"version":2,"pictures":[]}"#,
+    @Test(arguments: ["{}", "[]", "", #"{"version":3,"pictures":[]}"#,
         #"{"version":1,"pictures":[{"picture":"a","width":1e300,"height":1,"scale":2,"findings":[]}]}"#])
     func aFileThatIsNoScanIsRefused(text: String) {
         #expect(ScanFile(Data(text.utf8)) == nil)

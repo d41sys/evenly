@@ -22,12 +22,13 @@ nonisolated struct Scan: Sendable {
     /// Every box of each shot, the largest first.
     private let spots: [[Spot]]
     private var ignoring: [Ignored]
+    private let steps: [Double]
 
     @concurrent
-    init(_ shots: [WindowShot], ignoring: [Ignored] = []) async {
+    init(_ shots: [WindowShot], ignoring: [Ignored] = [], steps: [Double] = []) async {
         var seen: [[Seen]] = [], spots: [[Spot]] = []
         for (index, shot) in shots.enumerated() {
-            let checker = Bitmap(shot.image, scale: shot.scale).map(Checker.init), readings = checker?.readings() ?? []
+            let checker = Bitmap(shot.image, scale: shot.scale).map { Checker($0, steps: steps) }, readings = checker?.readings() ?? []
             spots.append(checker?.spots(readings) ?? [])
             seen.append(readings.compactMap { reading in
                 let onScreen = reading.inner.offsetBy(dx: shot.frame.minX, dy: shot.frame.minY)
@@ -37,6 +38,7 @@ nonisolated struct Scan: Sendable {
         }
         self.shots = shots
         self.ignoring = ignoring
+        self.steps = steps
         boxCounts = seen.map { Set($0.map(\.reading.inner)).count }
         self.seen = seen
         self.spots = spots
@@ -84,8 +86,11 @@ nonisolated struct Scan: Sendable {
             return ScanFile.Picture(picture: shot.title, size: shot.frame.size, scale: shot.scale, boxes: boxes, findings: seen.compactMap { item in
                 item.reading.finding.map { entry($0, item) }
             })
-        })
+        }, steps: steps)
     }
+
+    /// The even gaps that are none of the steps of the project.
+    var offSteps: [Issue] { suspected.filter { if case .step = $0.finding.fault { true } else { false } } }
 
     /// Whether the same windows have the same boxes with the same gaps.
     func measures(sameAs other: Scan) -> Bool {

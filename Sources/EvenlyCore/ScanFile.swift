@@ -3,8 +3,8 @@ import Foundation
 
 /// What was found, in the form other programs read. Lengths are in points and not rounded.
 public struct ScanFile: Codable, Sendable {
-    /// Goes up when an older reader would misunderstand the file.
-    public static let version = 1
+    /// Goes up when an older reader would misunderstand the file. Only one with steps needs the newest.
+    public static let version = 2
 
     public struct Picture: Codable, Sendable {
         public var picture: String
@@ -56,6 +56,8 @@ public struct ScanFile: Codable, Sendable {
         public var corner: Corner?
         /// The gap to the next box of a row or a column, for one that is not like the others.
         public var spacing: Spacing?
+        /// The step of the project that is the nearest to the gap, for an even gap that is none of them.
+        public var nearestStep: Double?
         /// The words in the box or beside it.
         public var text: String?
         /// Whether it is on the list of what is meant.
@@ -66,6 +68,8 @@ public struct ScanFile: Codable, Sendable {
                 .corner(inner: corner.inner, outer: corner.outer, wanted: corner.wanted)
             } else if let spacing {
                 .spacing(gap: spacing.gap, others: spacing.others)
+            } else if let nearestStep {
+                .step(nearest: nearestStep)
             } else {
                 .gap(even: evenGap ?? 0)
             }
@@ -89,20 +93,25 @@ public struct ScanFile: Codable, Sendable {
                 corner = Corner(inner: inner, outer: outer, wanted: wanted)
             case .spacing(let gap, let others):
                 spacing = Spacing(gap: gap, others: others, next: Place(finding.next ?? .null))
+            case .step(let nearest): nearestStep = nearest
             }
         }
     }
 
-    public var version = Self.version
+    public var version: Int
     public var pictures: [Picture]
+    /// The gaps that the project says it uses, when it was checked for them.
+    public var steps: [Double]?
 
-    public init(pictures: [Picture]) {
+    public init(pictures: [Picture], steps: [Double] = []) {
         self.pictures = pictures
+        self.steps = steps.isEmpty ? nil : steps
+        version = steps.isEmpty ? 1 : Self.version
     }
 
     /// The scan in a file; nil when this version cannot read it, or when it has lengths no screen has.
     public init?(_ data: Data) {
-        guard let file = try? JSONDecoder().decode(ScanFile.self, from: data), file.version == Self.version,
+        guard let file = try? JSONDecoder().decode(ScanFile.self, from: data), (1...Self.version).contains(file.version),
             file.pictures.allSatisfy(\.isPossible) else { return nil }
         self = file
     }
@@ -119,7 +128,7 @@ private extension ScanFile.Picture {
         let lengths = [width, height, scale] + findings.flatMap { entry in
             let places = [entry.inner, entry.outer] + (entry.spacing.map { [$0.next] } ?? [])
             return places.flatMap { [$0.x, $0.y, $0.width, $0.height] } + entry.gaps.values
-                + [entry.evenGap, entry.corner?.inner, entry.corner?.outer, entry.corner?.wanted, entry.spacing?.gap, entry.spacing?.others]
+                + [entry.evenGap, entry.corner?.inner, entry.corner?.outer, entry.corner?.wanted, entry.spacing?.gap, entry.spacing?.others, entry.nearestStep]
                 .compactMap { $0 }
         }
         return lengths.allSatisfy { abs($0) < 100_000 }

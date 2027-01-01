@@ -9,6 +9,8 @@ public struct Finding: Sendable {
         case corner(inner: Double, outer: Double, wanted: Double)
         /// In a row or a column of boxes, the gap after this one is not like the others.
         case spacing(gap: Double, others: Double)
+        /// The gaps are one gap, and it is none of those the project says it uses.
+        case step(nearest: Double)
     }
 
     public let fault: Fault

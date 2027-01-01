@@ -21,9 +21,12 @@ public struct Checker {
 
     private let map: Bitmap
     private let boxes: [Box]
+    private let steps: [Double]
 
-    public init(_ map: Bitmap) {
+    /// `steps` are the gaps that the project says it uses, in points. Without any, every even gap is right.
+    public init(_ map: Bitmap, steps: [Double] = []) {
         self.map = map
+        self.steps = steps
         // No one way sees every box. A shadow over a control leaves it whole only when the steps may
         // be larger, and a frame a little off the page is whole only by its own colour.
         boxes = BoxFinder(map: map).boxes([
@@ -106,7 +109,50 @@ public struct Checker {
             let isCertain = fillsHeight && isTight && isControl && frame.isSharp && !isSelectedText(box, in: frame, gaps) && !isCut
             return reading(.gap(even: even(gaps)), certain: isCertain)
         }
-        return reading(cornerFault(box, frame, gaps), certain: false)
+        return reading(cornerFault(box, frame, gaps) ?? stepFault(frame, near), certain: false)
+    }
+
+    /// An even gap that is none of the steps. One design counts the line of the frame in its gap and another
+    /// does not, so both ways are right.
+    private func stepFault(_ frame: Box, _ gaps: [Double]) -> Finding.Fault? {
+        guard !steps.isEmpty, frame.isSharp else { return nil }
+        let gap = gaps.reduce(0, +) / Double(gaps.count), line = line(of: frame)
+        func off(_ step: Double) -> Double { min(abs(step - gap), abs(step + line - gap)) }
+        // An edge is known to half a pixel or so.
+        guard let nearest = steps.min(by: { off($0) < off($1) }), off(nearest) > 0.75 else { return nil }
+        return .step(nearest: nearest)
+    }
+
+    /// The width of the line that a box has around it, in points, or 0. Seen from the edge inward, as past
+    /// the box may be a shadow.
+    private func line(of box: Box) -> Double {
+        let widest = max(1, Int(1.5 * map.scale)), corners = box.corners
+        let round = max(corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight)
+        let widths = Side.allCases.flatMap { side -> [Double] in
+            let isRow = side == .top || side == .bottom
+            let from = isRow ? box.minX : box.minY, length = isRow ? box.width : box.height
+            // Where the side is straight. Of a pill that is its middle.
+            let start = min(round, length / 2), straight = length - 2 * start
+            // The outermost pixel may be covered in part.
+            let (edge, part) = switch side {
+            case .top: (Int(box.minY.rounded(.up)), box.minY.rounded(.up) - box.minY)
+            case .bottom: (Int(box.maxY.rounded(.down)) - 1, box.maxY - box.maxY.rounded(.down))
+            case .left: (Int(box.minX.rounded(.up)), box.minX.rounded(.up) - box.minX)
+            case .right: (Int(box.maxX.rounded(.down)) - 1, box.maxX - box.maxX.rounded(.down))
+            }
+            let inward = side == .top || side == .left ? 1 : -1
+            return (0..<5).compactMap { ray in
+                let along = Int(from + start + straight * (0.1 + 0.2 * Double(ray)))
+                func colour(_ depth: Int) -> UInt32? {
+                    let across = edge + depth * inward, (x, y) = isRow ? (along, across) : (across, along)
+                    return x >= 0 && y >= 0 && x < map.width && y < map.height ? map[x, y] : nil
+                }
+                guard let inside = colour(widest + 1) else { return nil }
+                let width = (0...widest).prefix { colour($0).map { distance($0, inside) >= 3 } ?? false }.count
+                return width == 0 || width > widest ? 0 : Double(width) + part
+            }
+        }.sorted()
+        return widths.isEmpty ? 0 : widths[widths.count / 2] / map.scale
     }
 
     /// The width of a thin line that runs along the outside of one side, in points. Nil when there is
@@ -120,7 +166,7 @@ public struct Checker {
         case .left: Int(box.minX.rounded()) - 1
         case .right: Int(box.maxX.rounded())
         }
-        let outward = side == .top || side == .left ? -1 : 1, widest = Int(1.5 * map.scale)
+        let outward = side == .top || side == .left ? -1 : 1, widest = max(1, Int(1.5 * map.scale))
         /// The colour some pixels out from the side; from -1 on it is inside the box.
         func colour(_ along: Int, _ out: Int) -> UInt32? {
             let across = start + out * outward

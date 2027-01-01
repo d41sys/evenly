@@ -11,6 +11,8 @@ struct Project {
         var build: Bool?
         /// Which files draw the interface, such as "Sources/App/*.swift". A star stands for any path.
         var files: [String]?
+        /// The gaps that the design uses, in points. An even gap that is none of them is a suspect.
+        var steps: [Double]?
     }
 
     let root: URL
@@ -29,6 +31,9 @@ struct Project {
         self.root = root
         guard let data = try? Data(contentsOf: Self.configFile(in: root)), let config = try? JSONDecoder().decode(Config.self, from: data)
         else { throw Failure("Evenly cannot read \(Self.configFile(in: root).path(percentEncoded: false))") }
+        guard config.steps?.allSatisfy({ (0.5...100).contains($0) }) ?? true else {
+            throw Failure("The steps in \(Self.configFile(in: root).path(percentEncoded: false)) have to be gaps in points, from 0.5 to 100")
+        }
         self.config = config
     }
 

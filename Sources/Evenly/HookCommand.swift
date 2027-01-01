@@ -76,7 +76,7 @@ struct HookCommand {
                 if let old = Self.old(app.name, program, newest) { return .block(old, left: "\(old) So nothing was checked.") }
             }
             let ignoring = IgnoreStore().content.apps[app.id] ?? []
-            let (still, isStill) = try await app.scan(ignoring: ignoring)
+            let (still, isStill) = try await app.scan(ignoring: ignoring, steps: project.config.steps ?? [])
             guard isStill else { return .unmeasured("Its boxes kept moving.") }
             let scan = await still.withText(all: accepted != nil || !ignoring.isEmpty)
             guard scan.hasWords else { return .unmeasured("The words in its window could not be read.") }
@@ -107,13 +107,15 @@ struct HookCommand {
         let meant = scan.ignored.reduce(0) { $0 + $1.marks.count }, count = new.reduce(0) { $0 + $1.marks.count }
         let ignored = meant > 0 ? " \(meant) \(meant == 1 ? "gap is" : "gaps are") ignored." : ""
         let gaps = "\(count) \(accepted == nil ? "" : "new ")uneven \(count == 1 ? "gap" : "gaps")"
+        let off = scan.offSteps, places = off.reduce(0) { $0 + $1.marks.count }
+        let steps = off.isEmpty ? "" : " \(places) even \(places == 1 ? "gap is" : "gaps are") none of the steps of the project: \(named(off))"
         guard !new.isEmpty else {
             var message = "Evenly measured \(pages) in \(app): no \(accepted == nil ? "" : "new ")uneven gaps.\(ignored)"
             if !unknown.isEmpty {
                 let old = told.reduce(0) { $0 + $1.marks.count }
                 message += " \(unknown.count == 1 ? "This page was" : "\(unknown.count) of these were") never accepted, so \(old) uneven \(old == 1 ? "gap" : "gaps") on it did not count."
             }
-            return .pass(message)
+            return .pass(message + steps)
         }
         var lines = [
             "Evenly measured \(pages) in \(app) and found \(gaps).\(ignored)", "",
@@ -128,8 +130,11 @@ struct HookCommand {
             "Only the person decides that a gap is meant. Do not run Evenly accept, and do not change .evenly or the list of ignored gaps. "
                 + "If a gap looks meant, leave it and say so.",
         ]
-        return .block(lines.joined(separator: "\n"), left: "\(app) still has \(gaps): "
-            + new.prefix(3).map { "\($0.title) (\($0.finding.measured))" }.joined(separator: ", ") + (new.count > 3 ? " and others." : "."))
+        return .block(lines.joined(separator: "\n"), left: "\(app) still has \(gaps): \(named(new))\(steps)")
+    }
+
+    private static func named(_ issues: [Issue]) -> String {
+        issues.prefix(3).map { "\($0.title) (\($0.finding.measured))" }.joined(separator: ", ") + (issues.count > 3 ? " and others." : ".")
     }
 }
 
